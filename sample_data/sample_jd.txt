@@ -1,0 +1,21 @@
+Senior Full Stack Engineer
+
+We are looking for a Senior Full Stack Engineer to join our team.
+
+Responsibilities:
+- Build and maintain web applications using React and TypeScript on the frontend.
+- Develop backend services in Python (FastAPI or Django) and Node.js.
+- Design and implement RESTful APIs and integrate with PostgreSQL databases.
+- Deploy and operate services on AWS using Docker and Kubernetes.
+- Collaborate with product managers and designers in an Agile environment.
+- Write tests and participate in code reviews.
+
+Requirements:
+- 5+ years of professional software development experience.
+- Strong proficiency in Python and JavaScript/TypeScript.
+- Experience with React, Node.js, and modern web frameworks.
+- Experience with SQL databases (PostgreSQL preferred).
+- Familiarity with AWS, Docker, CI/CD pipelines.
+- Experience with Kubernetes is a plus.
+- Strong communication skills and ability to mentor junior engineers.
+- Bachelor's degree in Computer Science or related field.

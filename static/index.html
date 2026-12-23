@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resume Analyzer</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="page-bg"></div>
+  <div class="app">
+    <header class="hero">
+      <p class="eyebrow">Career toolkit</p>
+      <h1>Resume <span class="accent">Analyzer</span></h1>
+      <p class="subtitle">Compare your resume against a job description. Get a match score, missing skills, and actionable fixes — in seconds.</p>
+    </header>
+
+    <main class="grid">
+      <section class="panel">
+        <div class="panel-header">
+          <div class="step">1</div>
+          <div>
+            <h2>Your Resume</h2>
+            <p class="muted">Upload a file or paste your resume text.</p>
+          </div>
+        </div>
+
+        <div class="tabs" data-tabs="resume">
+          <button class="tab active" data-tab="resume-file">Upload file</button>
+          <button class="tab" data-tab="resume-text">Paste text</button>
+        </div>
+
+        <div class="tab-pane active" id="resume-file">
+          <label class="dropzone" id="dropzone">
+            <input type="file" id="resumeFile" accept=".pdf,.docx,.txt" hidden />
+            <div class="drop-icon">📄</div>
+            <div class="drop-text">
+              <span class="drop-main">Click to upload</span> or drag and drop
+              <div class="drop-sub">PDF, DOCX, or TXT (max 5MB)</div>
+            </div>
+            <div class="file-name" id="fileName"></div>
+          </label>
+        </div>
+
+        <div class="tab-pane" id="resume-text">
+          <textarea id="resumeText" rows="12" placeholder="Paste your resume text here..."></textarea>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div class="step">2</div>
+          <div>
+            <h2>Job Description</h2>
+            <p class="muted">Paste the JD or provide a link to the job posting.</p>
+          </div>
+        </div>
+
+        <div class="tabs" data-tabs="jd">
+          <button class="tab active" data-tab="jd-text">Paste JD</button>
+          <button class="tab" data-tab="jd-url">From URL</button>
+        </div>
+
+        <div class="tab-pane active" id="jd-text">
+          <textarea id="jdText" rows="12" placeholder="Paste the job description here..."></textarea>
+        </div>
+
+        <div class="tab-pane" id="jd-url">
+          <label class="field-label" for="jdUrl">Job posting URL</label>
+          <input type="url" id="jdUrl" class="text-input" placeholder="https://company.com/careers/role" />
+          <p class="help">We'll fetch the page and extract the job description automatically.</p>
+          <div class="url-row">
+            <button type="button" class="btn secondary" id="fetchJdBtn">Fetch JD preview</button>
+            <span class="fetch-status" id="fetchStatus"></span>
+          </div>
+          <div class="jd-preview" id="jdPreview" aria-live="polite"></div>
+        </div>
+      </section>
+    </main>
+
+    <div class="actions">
+      <button class="btn primary" id="analyzeBtn">
+        <span class="btn-label">Analyze Resume</span>
+        <span class="spinner" id="spinner" aria-hidden="true"></span>
+      </button>
+      <button class="btn ghost" id="clearBtn" type="button">Clear</button>
+      <p class="actions-note">Tip: For best results, provide the full resume and full job description.</p>
+    </div>
+
+    <div id="errorBox" class="error-box" role="alert" aria-live="polite"></div>
+
+    <section id="results" class="results hidden" aria-live="polite">
+      <div class="results-header">
+        <div>
+          <p class="eyebrow">Analysis report</p>
+          <h2>Your Match Report</h2>
+          <p class="muted" id="metaLine"></p>
+        </div>
+        <div class="score-card">
+          <div class="score-ring" id="scoreRing">
+            <div class="score-inner">
+              <div class="score-number" id="scoreNumber">0</div>
+              <div class="score-denom">/100</div>
+            </div>
+          </div>
+          <div class="score-label" id="scoreLabel">-</div>
+        </div>
+      </div>
+
+      <div class="summary-cards">
+        <div class="mini-card">
+          <div class="mini-label">JD skills matched</div>
+          <div class="mini-value" id="statSkills">-</div>
+        </div>
+        <div class="mini-card">
+          <div class="mini-label">Text similarity</div>
+          <div class="mini-value" id="statSimilarity">-</div>
+        </div>
+        <div class="mini-card">
+          <div class="mini-label">Resume length</div>
+          <div class="mini-value" id="statWords">-</div>
+        </div>
+        <div class="mini-card">
+          <div class="mini-label">Seniority (JD)</div>
+          <div class="mini-value" id="statSeniority">-</div>
+        </div>
+      </div>
+
+      <div class="results-grid">
+        <div class="card">
+          <h3>Category breakdown</h3>
+          <div class="bars" id="categoryBars"></div>
+        </div>
+
+        <div class="card">
+          <h3>Resume insights</h3>
+          <ul class="insights" id="resumeInsights"></ul>
+        </div>
+      </div>
+
+      <div class="results-grid">
+        <div class="card">
+          <h3>Matched skills & keywords</h3>
+          <div class="chip-group">
+            <div class="chip-group-label">Matched skills</div>
+            <div class="chips" id="matchedSkills"></div>
+          </div>
+          <div class="chip-group">
+            <div class="chip-group-label">Matched keywords</div>
+            <div class="chips" id="matchedKeywords"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Missing / gaps</h3>
+          <div class="chip-group">
+            <div class="chip-group-label">Missing JD skills (add if relevant)</div>
+            <div class="chips" id="missingSkills"></div>
+          </div>
+          <div class="chip-group">
+            <div class="chip-group-label">Missing JD keywords</div>
+            <div class="chips" id="missingKeywords"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="results-grid">
+        <div class="card">
+          <h3>Strengths</h3>
+          <ul class="bullet-list good" id="strengthsList"></ul>
+        </div>
+        <div class="card">
+          <h3>Gaps to address</h3>
+          <ul class="bullet-list warn" id="gapsList"></ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Actionable suggestions</h3>
+        <ul class="suggestions" id="suggestionsList"></ul>
+      </div>
+
+      <p class="disclaimer" id="notesLine"></p>
+    </section>
+
+    <footer class="footer">
+      <p>Built locally. No resume data is stored.</p>
+    </footer>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+Alex Morgan
+alex.morgan@email.com | (555) 123-4567 | linkedin.com/in/alexmorgan | San Francisco, CA
+
+Summary
+Product-focused Software Engineer with 5+ years of experience building web applications and data-driven products. Skilled in Python, JavaScript, and cloud technologies.
+
+Skills
+Python, JavaScript, TypeScript, React, Node.js, FastAPI, SQL, PostgreSQL, AWS, Docker, Git, REST APIs, Agile, A/B Testing, Data Analysis
+
+Experience
+Senior Software Engineer — Acme Tech, San Francisco, CA
+2021 - Present
+- Built and launched a customer analytics dashboard using React and FastAPI, serving 50k+ monthly users.
+- Designed REST APIs and data pipelines in Python and PostgreSQL, reducing report generation time by 40%.
+- Deployed services on AWS using Docker and CI/CD, improving release frequency by 2x.
+- Collaborated with product and design teams to define roadmap and deliver features in Agile sprints.
+
+Software Engineer — BrightApps, San Jose, CA
+2018 - 2021
+- Developed web application features with JavaScript, React, and Node.js.
+- Wrote SQL queries and automated data analysis scripts in Python, saving 10 hours/week.
+- Implemented unit testing and code reviews to improve code quality.
+
+Education
+B.S. in Computer Science, University of California, Davis, 2018
+
+Projects
+- Resume Analyzer: Built a tool to match resumes against job descriptions using NLP and TF-IDF similarity.
