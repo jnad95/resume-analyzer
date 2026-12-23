@@ -139,4 +139,6 @@ resume-analyzer/
 - [x] Frontend implemented
 - [x] Tests added and passing
 - [x] End-to-end manual verification completed
-- [ ] Future: LLM-powered suggestions, export to PDF, multi-resume comparison, auth/history
+- [x] v2 static GitHub Pages deployment live (`https://jnad95.github.io/resume-analyzer/`)
+- [x] v2 Resume Editor implemented (edit, prioritized fixes, click-to-add skills/keywords, re-analyze, copy, download `.txt`, reset)
+- [ ] Future: rich PDF/DOCX export, draft autosave, diff view, LLM-powered suggestions, multi-resume comparison, auth/history

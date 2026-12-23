@@ -14,6 +14,22 @@
   const jdPreview = $('jdPreview');
   const errorBox = $('errorBox');
   const resultsEl = $('results');
+  const resumeEditor = $('resumeEditor');
+  const applyAllBtn = $('applyAllBtn');
+  const reanalyzeBtn = $('reanalyzeBtn');
+  const downloadBtn = $('downloadBtn');
+  const copyBtn = $('copyBtn');
+  const resetDraftBtn = $('resetDraftBtn');
+  const editorStatus = $('editorStatus');
+  const projectedScoreEl = $('projectedScore');
+  const projectedDeltaEl = $('projectedDelta');
+  const optimizerList = $('optimizerList');
+  const missingSkillsActions = $('missingSkillsActions');
+  const missingKeywordsActions = $('missingKeywordsActions');
+
+  let currentResumeText = '';
+  let currentJdText = '';
+  let lastReport = null;
 
   const MAX_FILE_BYTES = 5 * 1024 * 1024;
   const MAX_TEXT_CHARS = 120000;
@@ -395,8 +411,20 @@
     if (missingKeywords.length){ const missingSkillLower=new Set(missingSkills.map(s=>s.toLowerCase())); const importantMissing = missingKeywords.filter(k=>!missingSkillLower.has(k)).slice(0,8); if (importantMissing.length) suggestions.push({priority:'medium', suggestion:`Consider weaving these JD keywords into your resume where relevant: ${importantMissing.join(', ')}.`}); }
     if (!strengths.length) strengths.push('Resume was parsed successfully and can be improved with the suggestions below.');
     if (!gaps.length) gaps.push('No major gaps detected based on the automated checks.');
-    const seenSug=new Set(); const deduped=[]; for(const s of suggestions){ if(seenSug.has(s.suggestion)) continue; seenSug.add(s.suggestion); deduped.push(s); }
+    const seenSug=new Set(); const deduped=[]; for(const sg of suggestions){ if(seenSug.has(sg.suggestion)) continue; seenSug.add(sg.suggestion); deduped.push(sg); }
     const prio={high:0,medium:1,low:2}; deduped.sort((a,b)=>(prio[a.priority]??9)-(prio[b.priority]??9));
+    const fixPlan=[]; const missingSkillLower2=new Set(missingSkills.map(x=>x.toLowerCase())); const importantMissingKeywords = missingKeywords.filter(k=>!missingSkillLower2.has(k)).slice(0,10);
+    if (missingSkills.length) fixPlan.push({id:'add_skills',priority:'high',title:'Add missing JD skills',detail:`Add only skills you genuinely have: ${missingSkills.slice(0,10).join(', ')}.`,gain:Math.min(20,Math.round((1-skillCoverage)*35)),auto:true});
+    if (similarity < 0.45 || importantMissingKeywords.length) fixPlan.push({id:'mirror_keywords',priority:'high',title:'Mirror JD keywords in bullets',detail: importantMissingKeywords.length?`Weave these terms naturally into experience bullets: ${importantMissingKeywords.slice(0,8).join(', ')}.`:'Use the JD wording in your bullets where it truthfully matches your work.',gain:8,auto:importantMissingKeywords.length>0});
+    if (!sections.experience) fixPlan.push({id:'add_experience',priority:'high',title:'Add Experience section',detail:'Add role, company, dates, and 2-4 impact bullets.',gain:8,auto:true});
+    if (!sections.skills) fixPlan.push({id:'add_skills_section',priority:'medium',title:'Add Skills section',detail:'Create a clear Skills section for ATS/readability.',gain:4,auto:true});
+    if (!hasMetrics) fixPlan.push({id:'add_metrics',priority:'high',title:'Add measurable impact',detail:'Add numbers/percentages to 2-3 bullets.',gain:6,auto:true});
+    if (!contact.email || !contact.phone) fixPlan.push({id:'add_contact',priority:'medium',title:'Add contact info',detail:`Add ${['email','phone'].filter(k=>!contact[k]).join(' and ')} near the top.`,gain:3,auto:true});
+    if (wordCount < 120) fixPlan.push({id:'expand_resume',priority:'high',title:'Expand resume detail',detail:'Add role scope, tools used, and outcomes for each position.',gain:6,auto:false});
+    if (!sections.summary) fixPlan.push({id:'add_summary',priority:'medium',title:'Add a tailored summary',detail:'Add a 2-3 line summary aligned to the target role.',gain:3,auto:true});
+    if (!sections.education) fixPlan.push({id:'add_education',priority:'low',title:'Add Education section',detail:'Add degree/certifications if applicable.',gain:2,auto:true});
+    const seenFix=new Set(); const dedupedFix=[]; for(const f of fixPlan){ if(seenFix.has(f.id)) continue; seenFix.add(f.id); dedupedFix.push(f);} dedupedFix.sort((a,b)=>(prio[a.priority]??9)-(prio[b.priority]??9)||(b.gain-a.gain));
+    const projectedScore = Math.min(100, overallInt + dedupedFix.filter(f=>f.auto).reduce((n,f)=>n+f.gain,0) + (dedupedFix.some(f=>!f.auto)?2:0));
     let confidence='high'; const notes=[];
     if (wordCount < 120) { confidence='low'; notes.push('Resume text is very short; results may be less reliable.'); }
     if ((jdText.match(/\S+/g)||[]).length < 60) { confidence='low'; notes.push('Job description is very short; results may be less reliable.'); }
@@ -409,7 +437,8 @@
       keywords: { matched: matchedKeywords.slice(0,25), missing: missingKeywords.slice(0,25), jd_top_keywords: jdKeywords.slice(0,25) },
       resume_insights: { word_count: wordCount, detected_sections: sections, contact, estimated_years_experience: years, has_quantified_metrics: hasMetrics },
       jd_insights: { word_count: (jdText.match(/\S+/g)||[]).length, detected_seniority: seniority, top_skills: jdSkills.slice(0,25) },
-      strengths: strengths.slice(0,8), gaps: gaps.slice(0,8), suggestions: deduped.slice(0,10), similarity_score: Math.round(similarity*1000)/10 };
+      strengths: strengths.slice(0,8), gaps: gaps.slice(0,8), suggestions: deduped.slice(0,10), similarity_score: Math.round(similarity*1000)/10,
+      fix_plan: dedupedFix.slice(0,10), projected_score: projectedScore, important_missing_keywords: importantMissingKeywords.slice(0,10) };
   }
 
   // ---------- wiring ----------
@@ -452,68 +481,165 @@
     fetchStatus.className = 'fetch-status';
     showError('');
     resultsEl.classList.add('hidden');
+    currentResumeText=''; currentJdText=''; lastReport=null; if (resumeEditor) resumeEditor.value='';
   });
 
-  analyzeBtn.addEventListener('click', async () => {
-    showError('');
+  async function getCurrentInputs() {
     let resumeText = '';
     let resumeSource = '';
     const resumeMode = activeResumeMode();
+    if (resumeMode === 'file') {
+      const file = resumeFileInput.files[0];
+      if (!file) throw new Error('Please upload a resume file (or switch to "Paste text").');
+      resumeText = await extractTextFromFile(file);
+      resumeSource = `file:${file.name}`;
+    } else {
+      resumeText = normalizeText(resumeTextEl.value);
+      if (!resumeText) throw new Error('Please paste your resume text (or switch to "Upload file").');
+      if (resumeText.length > MAX_TEXT_CHARS) throw new Error('Pasted resume text is too long. Please shorten it.');
+      if (resumeText.length < 30) throw new Error('Pasted resume text is too short. Please provide more detail.');
+      resumeSource = 'pasted_text';
+    }
+    const jdMode = activeJdMode();
+    let jdText = '';
+    let jdMeta = { source: 'pasted_text', url: null };
+    if (jdMode === 'text') {
+      jdText = normalizeText(jdTextEl.value);
+      if (!jdText) throw new Error('Please paste a job description (or switch to "From URL").');
+      if (jdText.length > MAX_TEXT_CHARS) throw new Error('Job description text is too long. Please shorten it.');
+      if (jdText.length < 30) throw new Error('Job description text is too short. Please provide more detail.');
+    } else {
+      const url = jdUrlEl.value.trim();
+      if (!url) throw new Error('Please provide a job posting URL (or switch to "Paste JD").');
+      if (jdPreview.dataset.fullText && jdPreview.dataset.sourceUrl === url) {
+        jdText = jdPreview.dataset.fullText; jdMeta = { source: 'url', url };
+      } else {
+        fetchStatus.textContent = 'Fetching JD...'; fetchStatus.className = 'fetch-status';
+        const r = await fetchJobDescriptionFromUrl(url); jdText = r.text; jdMeta = { source: 'url', url: r.source_url || url };
+        fetchStatus.textContent = `Fetched ${r.text.length.toLocaleString()} characters.`; fetchStatus.classList.add('ok');
+      }
+    }
+    return { resumeText, resumeSource, jdText, jdMeta };
+  }
+
+  analyzeBtn.addEventListener('click', async () => {
+    showError(''); setLoading(true);
     try {
-      if (resumeMode === 'file') {
-        const file = resumeFileInput.files[0];
-        if (!file) return showError('Please upload a resume file (or switch to "Paste text").');
-        resumeText = await extractTextFromFile(file);
-        resumeSource = `file:${file.name}`;
-      } else {
-        resumeText = normalizeText(resumeTextEl.value);
-        if (!resumeText) return showError('Please paste your resume text (or switch to "Upload file").');
-        if (resumeText.length > MAX_TEXT_CHARS) return showError('Pasted resume text is too long. Please shorten it.');
-        if (resumeText.length < 30) return showError('Pasted resume text is too short. Please provide more detail.');
-        resumeSource = 'pasted_text';
-      }
-
-      const jdMode = activeJdMode();
-      let jdText = '';
-      let jdMeta = { source: 'pasted_text', url: null };
-      if (jdMode === 'text') {
-        jdText = normalizeText(jdTextEl.value);
-        if (!jdText) return showError('Please paste a job description (or switch to "From URL").');
-        if (jdText.length > MAX_TEXT_CHARS) return showError('Job description text is too long. Please shorten it.');
-        if (jdText.length < 30) return showError('Job description text is too short. Please provide more detail.');
-      } else {
-        const url = jdUrlEl.value.trim();
-        if (!url) return showError('Please provide a job posting URL (or switch to "Paste JD").');
-        // reuse preview if same URL
-        if (jdPreview.dataset.fullText && jdPreview.dataset.sourceUrl === url) {
-          jdText = jdPreview.dataset.fullText;
-          jdMeta = { source: 'url', url };
-        } else {
-          fetchStatus.textContent = 'Fetching JD...';
-          fetchStatus.className = 'fetch-status';
-          const r = await fetchJobDescriptionFromUrl(url);
-          jdText = r.text;
-          jdMeta = { source: 'url', url: r.source_url || url };
-          fetchStatus.textContent = `Fetched ${r.text.length.toLocaleString()} characters.`;
-          fetchStatus.classList.add('ok');
-        }
-      }
-
-      setLoading(true);
-      // yield to UI
+      const { resumeText, resumeSource, jdText, jdMeta } = await getCurrentInputs();
+      currentResumeText = resumeText; currentJdText = jdText; if (resumeEditor) resumeEditor.value = resumeText;
       await new Promise(r => setTimeout(r, 30));
       const report = analyzeResume(resumeText, jdText);
       report.input_meta = { resume_source: resumeSource, jd_source: jdMeta.source, jd_url: jdMeta.url };
-      renderResults(report);
-      resultsEl.classList.remove('hidden');
-      resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } catch (err) {
-      showError(err.message || 'Something went wrong. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+      lastReport = report; renderResults(report); renderEditor(report);
+      resultsEl.classList.remove('hidden'); resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) { showError(err.message || 'Something went wrong. Please try again.'); }
+    finally { setLoading(false); }
   });
 
+
+  function buildOptimizedDraft(baseText, report) {
+    let t = (baseText || '').trim(); if (!t) return t;
+    const r = report || {}; const sections = r.resume_insights?.detected_sections || detectSections(t);
+    const contact = r.resume_insights?.contact || extractContactInfo(t);
+    const missingSkills = (r.skills?.missing || []).slice(0,10);
+    const missingKeywords = (r.important_missing_keywords || r.keywords?.missing || []).slice(0,8);
+    const seniority = r.jd_insights?.detected_seniority || 'unspecified';
+
+    const missingContact = ['email','phone'].filter(k => !contact[k]);
+    if (missingContact.length) {
+      const placeholders = [];
+      if (!contact.email && !/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/.test(t)) placeholders.push('Email: you@example.com');
+      if (!contact.phone && !/(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,4}\)?[\s.-]?)?\d{3,4}[\s.-]?\d{3,4}\b/.test(t)) placeholders.push('Phone: (555) 000-0000');
+      if (placeholders.length) {
+        const placeholderLine = placeholders.join(' | ');
+        if (!t.includes(placeholderLine)) {
+          const lines = t.split('\n');
+          let insertAt = lines.findIndex(l => l.trim().length > 0);
+          if (insertAt === -1) insertAt = 0;
+          lines.splice(insertAt + 1, 0, placeholderLine);
+          t = lines.join('\n');
+        }
+      }
+    }
+
+    if (!sections.summary && !/^\s*(summary|professional summary|profile|objective|about me)\b/im.test(t)) {
+      const summary = `Summary\nResults-driven professional targeting a ${seniority !== 'unspecified' ? seniority + ' ' : ''}role. Key strengths include ${((r.skills?.matched||[]).slice(0,4).concat(missingSkills.slice(0,2))).slice(0,5).join(', ') || 'role-relevant skills'}.`;
+      t = insertAfterContact(t, summary);
+    }
+    if (!sections.skills) t = appendSection(t, 'Skills', (missingSkills.length ? missingSkills : (r.skills?.matched||[]).slice(0,8)).join(', ') || 'Add role-relevant skills');
+    else t = upsertSkills(t, missingSkills);
+    if (!sections.experience) t = appendSection(t, 'Experience', 'Role Title — Company Name (YYYY - Present)\n- Led [project] using relevant tools, improving [metric] by [X%].\n- Collaborated with stakeholders to deliver [outcome] impacting [users/customers].');
+    if (!sections.education) t = appendSection(t, 'Education', 'Degree, Institution, Year');
+    if (!(r.resume_insights?.has_quantified_metrics) && !/\b\d+(\.\d+)?%|\$\d/.test(t) && !/Impact examples to personalize/i.test(t)) {
+      t += '\n\nImpact examples to personalize:\n- Improved a key metric by 15% (replace with your real number)\n- Reduced processing time by 20% (replace with your real number)';
+    }
+    if (missingKeywords.length) {
+      const existing = norm(t); const toAdd = missingKeywords.filter(k => !existing.includes(norm(k))).slice(0,6);
+      if (toAdd.length) {
+        if (/^\s*(keywords|target role keywords)\s*$/im.test(t)) t = upsertSkillsLikeKeywords(t, toAdd);
+        else t = appendSection(t, 'Target Role Keywords', toAdd.join(', ') + ' (keep only terms that truly match your experience)');
+      }
+    }
+    return t.replace(/\n{3,}/g,'\n\n').trim() + '\n';
+  }
+  function ensureSection(text, name) { return new RegExp('(^|\\n)\\s*' + escapeRegExp(name) + '\\s*:?\\s*(\\n|$)', 'i').test(text||''); }
+  function appendSection(text, name, body) { const t=(text||'').trimEnd(); if (ensureSection(t,name)) return t; return t + `\n\n${name}\n${body}`; }
+  function insertAfterContact(text, block) { const lines=(text||'').split('\n'); let idx=0; while(idx<lines.length && idx<6 && lines[idx].trim()!=='' && !/^summary\b/i.test(lines[idx].trim()) && !/^experience\b/i.test(lines[idx].trim())) idx++; lines.splice(idx,0,'',block.trim(),''); return lines.join('\n').replace(/\n{3,}/g,'\n\n').trim(); }
+  function upsertSkills(text, skills) {
+    if (!skills || !skills.length) return text; const t=text||''; const lines=t.split('\n');
+    const headerIdx = lines.findIndex(l => /^\s*skills\s*$/i.test(l.trim()) || /^\s*technical skills\s*$/i.test(l.trim()));
+    if (headerIdx === -1) return appendSection(t, 'Skills', skills.join(', '));
+    let end = lines.length; for (let i=headerIdx+1;i<lines.length;i++){ if (/^[A-Za-z][A-Za-z &/]{2,40}$/.test(lines[i].trim()) && /summary|experience|education|projects|certifications|profile|objective/i.test(lines[i].trim())) { end=i; break; } }
+    const section = lines.slice(headerIdx+1,end).join('\n'); const existing = new Set(extractSkills(section).map(s=>s.toLowerCase())); const toAdd = skills.filter(s=>!existing.has(s.toLowerCase())); if(!toAdd.length) return t;
+    let insertAt=end-1; while(insertAt>headerIdx && !lines[insertAt].trim()) insertAt--;
+    if (insertAt===headerIdx) lines.splice(end,0,toAdd.join(', ')); else { const sep = lines[insertAt].includes(',') || lines[insertAt].trim().length < 120 ? ', ' : '\n'; lines[insertAt]=lines[insertAt].trimEnd()+sep+toAdd.join(', '); }
+    return lines.join('\n');
+  }
+  function upsertSkillsLikeKeywords(text, kws) {
+    const lines=(text||'').split('\n'); const headerIdx = lines.findIndex(l => /^\s*keywords\s*$/i.test(l.trim()) || /^\s*target role keywords\s*$/i.test(l.trim()));
+    if (headerIdx===-1) return appendSection(text,'Target Role Keywords', kws.join(', '));
+    let end=lines.length; for(let i=headerIdx+1;i<lines.length;i++){ if (/^[A-Za-z][A-Za-z &/]{2,40}$/.test(lines[i].trim()) && /summary|experience|education|projects|certifications|skills/i.test(lines[i].trim())) { end=i; break; } }
+    let insertAt=end-1; while(insertAt>headerIdx && !lines[insertAt].trim()) insertAt--;
+    if (insertAt===headerIdx) lines.splice(end,0,kws.join(', ')); else lines[insertAt]=lines[insertAt].trimEnd()+', '+kws.join(', ');
+    return lines.join('\n');
+  }
+  function addSingleSkill(skill) { if (!skill || !resumeEditor) return; resumeEditor.value = upsertSkills(resumeEditor.value || '', [skill]); markDraftDirty('Added skill to draft. Click “Re-analyze draft” to update score.'); }
+  function addSingleKeyword(kw) { if (!kw || !resumeEditor) return; const t=resumeEditor.value||''; if (norm(t).includes(norm(kw))) { markDraftDirty('Keyword already present.'); return; } if (/^\s*(keywords|target role keywords)\s*$/im.test(t)) resumeEditor.value = upsertSkillsLikeKeywords(t,[kw]); else resumeEditor.value = appendSection(t,'Target Role Keywords', kw + ' (keep only terms that truly match your experience)'); markDraftDirty('Added keyword to draft. Click “Re-analyze draft” to update score.'); }
+  function markDraftDirty(msg) { if (editorStatus) editorStatus.textContent = msg; }
+  function downloadText() { const text=(resumeEditor?.value||'').trim(); if(!text){ showError('No resume text to download.'); return; } const blob=new Blob([text+'\n'],{type:'text/plain;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='resume-edited.txt'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href); markDraftDirty('Downloaded resume-edited.txt'); }
+  async function copyDraft() { const text=(resumeEditor?.value||'').trim(); if(!text){ showError('No resume text to copy.'); return; } try { await navigator.clipboard.writeText(text); markDraftDirty('Copied resume text to clipboard.'); } catch(_) { showError('Could not copy to clipboard in this browser context.'); } }
+
+  if (applyAllBtn) applyAllBtn.addEventListener('click', () => {
+    if (!lastReport) { showError('Run analysis first.'); return; }
+    const base=(resumeEditor.value||currentResumeText||'').trim(); if(!base){ showError('No resume text to edit.'); return; }
+    resumeEditor.value = buildOptimizedDraft(base, lastReport);
+    if (currentJdText) {
+      try {
+        const draftReport = analyzeResume(resumeEditor.value, currentJdText);
+        if (projectedScoreEl) projectedScoreEl.textContent = `${draftReport.overall_score}%`;
+        if (projectedDeltaEl) {
+          const delta = Math.max(0, (draftReport.overall_score||0) - (lastReport.overall_score||0));
+          projectedDeltaEl.textContent = delta > 0 ? `Draft score now ${draftReport.overall_score}% (+${delta} vs original). Re-analyze to refresh full report.` : `Draft score now ${draftReport.overall_score}%. Review/edit for more gains, then re-analyze.`;
+        }
+        markDraftDirty(`Applied recommended fixes. Draft estimates ${draftReport.overall_score}% (was ${lastReport.overall_score}%). Review for accuracy, then click “Re-analyze draft”.`);
+        return;
+      } catch (_) {}
+    }
+    markDraftDirty('Applied recommended fixes to the draft. Review for accuracy, then click “Re-analyze draft”.');
+  });
+  if (reanalyzeBtn) reanalyzeBtn.addEventListener('click', async () => { if (!currentJdText) { showError('Run an initial analysis first so the job description is loaded.'); return; } const draft=(resumeEditor.value||'').trim(); if(draft.length<30){ showError('Resume draft is too short.'); return; } setLoading(true); try { await new Promise(r=>setTimeout(r,20)); const report=analyzeResume(draft,currentJdText); report.input_meta={resume_source:'edited_draft', jd_source:lastReport?.input_meta?.jd_source||'pasted_text', jd_url:lastReport?.input_meta?.jd_url||null}; lastReport=report; renderResults(report); renderEditor(report); markDraftDirty('Draft re-analyzed. Score and recommendations updated.'); resultsEl.classList.remove('hidden'); } catch(err){ showError(err.message||'Could not re-analyze draft.'); } finally { setLoading(false); } });
+  if (downloadBtn) downloadBtn.addEventListener('click', downloadText);
+  if (copyBtn) copyBtn.addEventListener('click', copyDraft);
+  if (resetDraftBtn) resetDraftBtn.addEventListener('click', () => { if(!currentResumeText){ showError('No original resume loaded.'); return; } resumeEditor.value=currentResumeText; markDraftDirty('Reset draft to original extracted/pasted resume.'); });
+
+  function renderEditor(report) {
+    if (!report) return;
+    if (projectedScoreEl) projectedScoreEl.textContent = `${report.projected_score || report.overall_score}%`;
+    if (projectedDeltaEl) { const delta=Math.max(0,(report.projected_score||report.overall_score)-(report.overall_score||0)); projectedDeltaEl.textContent = delta>0 ? `+${delta} potential points with recommended fixes` : 'Already close to the maximum for this JD'; }
+    if (optimizerList) { const items=(report.fix_plan||[]).slice(0,8); optimizerList.innerHTML = items.length ? items.map(item => `<li><div class="opt-item-top"><span class="prio ${escapeHtml(item.priority||'low')}">${escapeHtml(item.priority||'low')}</span><span class="opt-title-text">${escapeHtml(item.title)}</span><span class="opt-gain">+${item.gain||0} pts</span></div><div class="opt-detail">${escapeHtml(item.detail||'')}</div></li>`).join('') : '<li class="muted">No major fixes detected.</li>'; }
+    if (missingSkillsActions) { const items=(report.skills?.missing||[]).slice(0,12); missingSkillsActions.innerHTML = items.length ? items.map(sk=>`<button type="button" class="chip-btn" data-skill="${escapeHtml(String(sk))}">+ ${escapeHtml(String(sk))}</button>`).join('') : '<span class="chip empty">No missing skills</span>'; missingSkillsActions.querySelectorAll('[data-skill]').forEach(btn=>btn.addEventListener('click',()=>addSingleSkill(btn.getAttribute('data-skill')))); }
+    if (missingKeywordsActions) { const items=(report.important_missing_keywords||report.keywords?.missing||[]).slice(0,12); missingKeywordsActions.innerHTML = items.length ? items.map(kw=>`<button type="button" class="chip-btn neutral" data-keyword="${escapeHtml(String(kw))}">+ ${escapeHtml(String(kw))}</button>`).join('') : '<span class="chip empty">No missing keywords</span>'; missingKeywordsActions.querySelectorAll('[data-keyword]').forEach(btn=>btn.addEventListener('click',()=>addSingleKeyword(btn.getAttribute('data-keyword')))); }
+  }
   function renderResults(data) {
     const score = data.overall_score || 0;
     $('scoreNumber').textContent = score;

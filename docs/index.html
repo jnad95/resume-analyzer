@@ -180,6 +180,51 @@
         <ul class="suggestions" id="suggestionsList"></ul>
       </div>
 
+      <div class="card editor-card" id="editorCard">
+        <div class="editor-head">
+          <div>
+            <p class="eyebrow">Improve & export</p>
+            <h3>Resume Editor</h3>
+            <p class="muted">Edit your resume, apply recommended fixes, re-analyze, and download the updated version.</p>
+          </div>
+          <div class="editor-scorebox">
+            <div class="editor-score-label">Projected max score</div>
+            <div class="editor-score-value" id="projectedScore">-</div>
+            <div class="editor-score-sub" id="projectedDelta">after recommended fixes</div>
+          </div>
+        </div>
+
+        <div class="editor-grid">
+          <div class="editor-main">
+            <label class="field-label" for="resumeEditor">Editable resume (plain text)</label>
+            <textarea id="resumeEditor" rows="18" placeholder="Your resume text will appear here after analysis. You can also paste/edit directly..."></textarea>
+            <div class="editor-actions">
+              <button type="button" class="btn primary small" id="applyAllBtn">Apply all recommended fixes</button>
+              <button type="button" class="btn secondary small" id="reanalyzeBtn">Re-analyze draft</button>
+              <button type="button" class="btn secondary small" id="downloadBtn">Download .txt</button>
+              <button type="button" class="btn secondary small" id="copyBtn">Copy text</button>
+              <button type="button" class="btn ghost small" id="resetDraftBtn">Reset to original</button>
+            </div>
+            <p class="help" id="editorStatus">Tip: applied fixes are suggestions—review wording for accuracy before sending your resume.</p>
+          </div>
+
+          <div class="editor-side">
+            <div class="opt-block">
+              <div class="opt-title">Updates to reach highest possible match</div>
+              <ul class="opt-list" id="optimizerList"></ul>
+            </div>
+            <div class="opt-block">
+              <div class="opt-title">Missing skills (click to add)</div>
+              <div class="chips actionable" id="missingSkillsActions"></div>
+            </div>
+            <div class="opt-block">
+              <div class="opt-title">Missing keywords (click to add)</div>
+              <div class="chips actionable" id="missingKeywordsActions"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <p class="disclaimer" id="notesLine"></p>
     </section>
 
