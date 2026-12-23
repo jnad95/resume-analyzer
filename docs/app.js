@@ -359,7 +359,7 @@
   function clamp(n,lo=0,hi=100){ return Math.max(lo, Math.min(hi,n)); }
   function scoreLabel(score){ if(score>=75) return 'Strong Match'; if(score>=50) return 'Moderate Match'; return 'Weak Match'; }
 
-  function analyzeResume(resumeText, jdText){
+  function analyzeResume(resumeText, jdText, skipProjection=false){
     resumeText = (resumeText||'').trim(); jdText=(jdText||'').trim();
     if (!resumeText) throw new Error('Resume text is empty.');
     if (!jdText) throw new Error('Job description text is empty.');
@@ -424,21 +424,27 @@
     if (!sections.summary) fixPlan.push({id:'add_summary',priority:'medium',title:'Add a tailored summary',detail:'Add a 2-3 line summary aligned to the target role.',gain:3,auto:true});
     if (!sections.education) fixPlan.push({id:'add_education',priority:'low',title:'Add Education section',detail:'Add degree/certifications if applicable.',gain:2,auto:true});
     const seenFix=new Set(); const dedupedFix=[]; for(const f of fixPlan){ if(seenFix.has(f.id)) continue; seenFix.add(f.id); dedupedFix.push(f);} dedupedFix.sort((a,b)=>(prio[a.priority]??9)-(prio[b.priority]??9)||(b.gain-a.gain));
-    const projectedScore = Math.min(100, overallInt + dedupedFix.filter(f=>f.auto).reduce((n,f)=>n+f.gain,0) + (dedupedFix.some(f=>!f.auto)?2:0));
     let confidence='high'; const notes=[];
     if (wordCount < 120) { confidence='low'; notes.push('Resume text is very short; results may be less reliable.'); }
     if ((jdText.match(/\S+/g)||[]).length < 60) { confidence='low'; notes.push('Job description is very short; results may be less reliable.'); }
     if (!jdSkills.length && !jdKeywords.length) { confidence='low'; notes.push('Could not extract clear keywords from the job description.'); }
     if (!notes.length) notes.push('Analysis based on keyword/skill coverage, text similarity, and resume structure heuristics. Runs locally in your browser.');
-
-    return { overall_score: overallInt, match_label: scoreLabel(overallInt), confidence, notes,
+    const report = { overall_score: overallInt, match_label: scoreLabel(overallInt), confidence, notes,
       category_scores: { skills_match: Math.round(skillsScore), experience_relevance: Math.round(experienceScore), education: Math.round(educationScore), keywords_ats: Math.round(keywordsScore), formatting_quality: Math.round(atsScore) },
       skills: { matched: matchedSkills, missing: missingSkills, extra: extraSkills.slice(0,20), jd_skill_count: jdSkills.length, resume_skill_count: resumeSkills.length },
       keywords: { matched: matchedKeywords.slice(0,25), missing: missingKeywords.slice(0,25), jd_top_keywords: jdKeywords.slice(0,25) },
       resume_insights: { word_count: wordCount, detected_sections: sections, contact, estimated_years_experience: years, has_quantified_metrics: hasMetrics },
       jd_insights: { word_count: (jdText.match(/\S+/g)||[]).length, detected_seniority: seniority, top_skills: jdSkills.slice(0,25) },
       strengths: strengths.slice(0,8), gaps: gaps.slice(0,8), suggestions: deduped.slice(0,10), similarity_score: Math.round(similarity*1000)/10,
-      fix_plan: dedupedFix.slice(0,10), projected_score: projectedScore, important_missing_keywords: importantMissingKeywords.slice(0,10) };
+      fix_plan: dedupedFix.slice(0,10), important_missing_keywords: importantMissingKeywords.slice(0,10) };
+    if (skipProjection) { report.projected_score = overallInt; return report; }
+    let projectedScore = overallInt;
+    try {
+      const drafted = buildOptimizedDraft(resumeText, report);
+      projectedScore = Math.max(overallInt, analyzeResume(drafted, jdText, true).overall_score || 0);
+    } catch (_) { projectedScore = Math.min(100, overallInt + dedupedFix.filter(f=>f.auto).reduce((n,f)=>n+f.gain,0)); }
+    report.projected_score = projectedScore;
+    return report;
   }
 
   // ---------- wiring ----------
@@ -482,6 +488,9 @@
     showError('');
     resultsEl.classList.add('hidden');
     currentResumeText=''; currentJdText=''; lastReport=null; if (resumeEditor) resumeEditor.value='';
+    if (projectedScoreEl) projectedScoreEl.textContent='-';
+    if (projectedDeltaEl) projectedDeltaEl.textContent='heuristic estimate after recommended fixes';
+    if (editorStatus) editorStatus.textContent='Tip: applied fixes are suggestions—review wording for accuracy before sending your resume.';
   });
 
   async function getCurrentInputs() {
@@ -590,7 +599,7 @@
     const headerIdx = lines.findIndex(l => /^\s*skills\s*$/i.test(l.trim()) || /^\s*technical skills\s*$/i.test(l.trim()));
     if (headerIdx === -1) return appendSection(t, 'Skills', skills.join(', '));
     let end = lines.length; for (let i=headerIdx+1;i<lines.length;i++){ if (/^[A-Za-z][A-Za-z &/]{2,40}$/.test(lines[i].trim()) && /summary|experience|education|projects|certifications|profile|objective/i.test(lines[i].trim())) { end=i; break; } }
-    const section = lines.slice(headerIdx+1,end).join('\n'); const existing = new Set(extractSkills(section).map(s=>s.toLowerCase())); const toAdd = skills.filter(s=>!existing.has(s.toLowerCase())); if(!toAdd.length) return t;
+    const section = lines.slice(headerIdx+1,end).join('\n'); const existing = new Set([...extractSkills(section).map(s=>s.toLowerCase()), ...section.split(/[\n,;|]+/).map(s=>s.replace(/^\s*[-•]\s*/,'').trim().toLowerCase()).filter(Boolean)]); const existingText = norm(section); const toAdd = skills.filter(s=>!existing.has(s.toLowerCase()) && !existingText.includes(norm(s))); if(!toAdd.length) return t;
     let insertAt=end-1; while(insertAt>headerIdx && !lines[insertAt].trim()) insertAt--;
     if (insertAt===headerIdx) lines.splice(end,0,toAdd.join(', ')); else { const sep = lines[insertAt].includes(',') || lines[insertAt].trim().length < 120 ? ', ' : '\n'; lines[insertAt]=lines[insertAt].trimEnd()+sep+toAdd.join(', '); }
     return lines.join('\n');
@@ -599,14 +608,17 @@
     const lines=(text||'').split('\n'); const headerIdx = lines.findIndex(l => /^\s*keywords\s*$/i.test(l.trim()) || /^\s*target role keywords\s*$/i.test(l.trim()));
     if (headerIdx===-1) return appendSection(text,'Target Role Keywords', kws.join(', '));
     let end=lines.length; for(let i=headerIdx+1;i<lines.length;i++){ if (/^[A-Za-z][A-Za-z &/]{2,40}$/.test(lines[i].trim()) && /summary|experience|education|projects|certifications|skills/i.test(lines[i].trim())) { end=i; break; } }
+    const existingText = norm(lines.slice(headerIdx+1,end).join('\n'));
+    const fresh = kws.filter(k => !existingText.includes(norm(k)));
+    if (!fresh.length) return (text||'');
     let insertAt=end-1; while(insertAt>headerIdx && !lines[insertAt].trim()) insertAt--;
-    if (insertAt===headerIdx) lines.splice(end,0,kws.join(', ')); else lines[insertAt]=lines[insertAt].trimEnd()+', '+kws.join(', ');
+    if (insertAt===headerIdx) lines.splice(end,0,fresh.join(', ')); else lines[insertAt]=lines[insertAt].trimEnd()+', '+fresh.join(', ');
     return lines.join('\n');
   }
   function addSingleSkill(skill) { if (!skill || !resumeEditor) return; resumeEditor.value = upsertSkills(resumeEditor.value || '', [skill]); markDraftDirty('Added skill to draft. Click “Re-analyze draft” to update score.'); }
   function addSingleKeyword(kw) { if (!kw || !resumeEditor) return; const t=resumeEditor.value||''; if (norm(t).includes(norm(kw))) { markDraftDirty('Keyword already present.'); return; } if (/^\s*(keywords|target role keywords)\s*$/im.test(t)) resumeEditor.value = upsertSkillsLikeKeywords(t,[kw]); else resumeEditor.value = appendSection(t,'Target Role Keywords', kw + ' (keep only terms that truly match your experience)'); markDraftDirty('Added keyword to draft. Click “Re-analyze draft” to update score.'); }
   function markDraftDirty(msg) { if (editorStatus) editorStatus.textContent = msg; }
-  function downloadText() { const text=(resumeEditor?.value||'').trim(); if(!text){ showError('No resume text to download.'); return; } const blob=new Blob([text+'\n'],{type:'text/plain;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='resume-edited.txt'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href); markDraftDirty('Downloaded resume-edited.txt'); }
+  function downloadText() { const text=(resumeEditor?.value||'').trim(); if(!text){ showError('No resume text to download.'); return; } const blob=new Blob([text+'\n'],{type:'text/plain;charset=utf-8'}); const a=document.createElement('a'); const blobUrl=URL.createObjectURL(blob); a.href=blobUrl; a.download='resume-edited.txt'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(blobUrl), 1000); markDraftDirty('Downloaded resume-edited.txt'); }
   async function copyDraft() { const text=(resumeEditor?.value||'').trim(); if(!text){ showError('No resume text to copy.'); return; } try { await navigator.clipboard.writeText(text); markDraftDirty('Copied resume text to clipboard.'); } catch(_) { showError('Could not copy to clipboard in this browser context.'); } }
 
   if (applyAllBtn) applyAllBtn.addEventListener('click', () => {
@@ -615,7 +627,7 @@
     resumeEditor.value = buildOptimizedDraft(base, lastReport);
     if (currentJdText) {
       try {
-        const draftReport = analyzeResume(resumeEditor.value, currentJdText);
+        const draftReport = analyzeResume(resumeEditor.value, currentJdText, true);
         if (projectedScoreEl) projectedScoreEl.textContent = `${draftReport.overall_score}%`;
         if (projectedDeltaEl) {
           const delta = Math.max(0, (draftReport.overall_score||0) - (lastReport.overall_score||0));
