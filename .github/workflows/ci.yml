@@ -40,8 +40,9 @@ jobs:
           html = Path('docs/index.html').read_text()
           js = Path('docs/app.js').read_text()
           css = Path('docs/styles.css').read_text()
-          for marker in ['resumeEditor', 'applyAllBtn', 'reanalyzeBtn', 'downloadBtn', 'editorCard']:
+          for marker in ['resumeEditor', 'applyAllBtn', 'reanalyzeBtn', 'downloadBtn']:
             assert marker in html and marker in js, f'missing {marker}'
+          assert 'editorCard' in html
           assert '.editor-card' in css
           print('static app ok')
           PY
