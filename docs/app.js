@@ -1154,5 +1154,8 @@
   function renderList(id, items, emptyText) { const el=$(id); if(!items||items.length===0){ el.innerHTML=`<li>${escapeHtml(emptyText)}</li>`; return;} el.innerHTML=items.map(item=>`<li>${escapeHtml(String(item))}</li>`).join(''); }
   function setScoreRing(score) { const deg=Math.round((clampNum(score,0,100)/100)*360); const color=score>=75?'#1f7a6a':score>=50?'#d4872f':'#d45a4a'; $('scoreRing').style.background=`conic-gradient(${color} ${deg}deg, #e6e1d8 ${deg}deg)`; $('scoreLabel').style.color=color; }
 
+  const jumpBuilderBtn = $('jumpBuilderBtn');
+  if (jumpBuilderBtn) jumpBuilderBtn.addEventListener('click', () => { document.getElementById('builderSection')?.scrollIntoView({behavior:'smooth'}); });
+
   initBuilder();
 })();
