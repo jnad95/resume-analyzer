@@ -1,6 +1,9 @@
 import io
+import ipaddress
 import re
+import socket
 from typing import Optional
+from urllib.parse import urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -10,6 +13,7 @@ from pypdf import PdfReader
 
 MAX_FETCH_BYTES = 2_000_000
 MAX_TEXT_CHARS = 60_000
+MAX_REDIRECTS = 5
 USER_AGENT = "ResumeAnalyzer/1.0 (+https://localhost)"
 
 
@@ -181,69 +185,118 @@ def extract_text_from_html(html: str, source_url: Optional[str] = None) -> str:
     return text
 
 
-def fetch_job_description_from_url(url: str, timeout: int = 12) -> dict:
+def _is_blocked_ip(ip: str) -> bool:
+    addr = ipaddress.ip_address(ip)
+    return (
+        addr.is_private
+        or addr.is_loopback
+        or addr.is_link_local
+        or addr.is_multicast
+        or addr.is_reserved
+        or addr.is_unspecified
+    )
+
+
+def _validate_public_url(url: str) -> str:
     url = (url or "").strip()
     if not url:
         raise ExtractionError("URL is required.")
-    if not re.match(r"^https?://", url, re.IGNORECASE):
+    parsed = urlparse(url)
+    if parsed.scheme.lower() not in {"http", "https"}:
         raise ExtractionError("URL must start with http:// or https://")
-
+    if not parsed.hostname:
+        raise ExtractionError("Invalid URL.")
+    host = parsed.hostname.lower()
+    if host in {"localhost", "localhost.localdomain"} or host.endswith(".local"):
+        raise ExtractionError("Local or private URLs are not allowed.")
     try:
-        resp = requests.get(
-            url,
-            headers={
-                "User-Agent": USER_AGENT,
-                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            },
-            timeout=timeout,
-            allow_redirects=True,
-            stream=True,
-        )
-    except requests.exceptions.Timeout as e:
-        raise ExtractionError("Timed out while fetching the URL.") from e
-    except requests.exceptions.RequestException as e:
-        raise ExtractionError(f"Could not fetch URL: {e}") from e
-
-    try:
-        if resp.status_code >= 400:
-            raise ExtractionError(f"URL returned HTTP {resp.status_code}.")
-        content_type = (resp.headers.get("content-type") or "").lower()
-        # Read with cap
-        chunks = []
-        total = 0
-        for chunk in resp.iter_content(chunk_size=65536):
-            if not chunk:
-                continue
-            chunks.append(chunk)
-            total += len(chunk)
-            if total > MAX_FETCH_BYTES:
-                break
-        data = b"".join(chunks)
-    finally:
-        resp.close()
-
-    if "application/pdf" in content_type or url.lower().endswith(".pdf"):
-        text = extract_text_from_pdf(data)
-        # remove the source prefix logic mismatch; keep clean
-        text = _clean_text(text)
-    elif "text/plain" in content_type:
-        text = extract_text_from_txt(data)
-    else:
-        encoding = resp.encoding or "utf-8"
+        ip = ipaddress.ip_address(host)
+    except ValueError:
         try:
-            html = data.decode(encoding, errors="replace")
-        except Exception:
-            html = data.decode("utf-8", errors="replace")
-        text = extract_text_from_html(html)
+            infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
+        except socket.gaierror as e:
+            raise ExtractionError(f"Could not resolve URL host: {host}") from e
+        for info in infos:
+            resolved_ip = info[4][0]
+            if _is_blocked_ip(resolved_ip):
+                raise ExtractionError("Local or private network URLs are not allowed.")
+    else:
+        if _is_blocked_ip(str(ip)):
+            raise ExtractionError("Local or private network URLs are not allowed.")
+    return url
 
-    # Strip the "Source:" prefix if extract_text_from_html added it; we return structured data
-    text = re.sub(r"^Source:\s+\S+\n\n", "", text).strip()
-    if len(text) < 80:
-        raise ExtractionError("Extracted job description is too short. Try pasting the JD text instead.")
 
-    return {
-        "text": text,
-        "source_url": resp.url or url,
-        "content_type": content_type.split(";")[0].strip(),
-        "truncated": len(text) >= MAX_TEXT_CHARS - 50,
-    }
+def fetch_job_description_from_url(url: str, timeout: int = 12) -> dict:
+    current_url = _validate_public_url(url)
+
+    resp = None
+    for _ in range(MAX_REDIRECTS + 1):
+        try:
+            resp = requests.get(
+                current_url,
+                headers={
+                    "User-Agent": USER_AGENT,
+                    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                },
+                timeout=timeout,
+                allow_redirects=False,
+                stream=True,
+            )
+        except requests.exceptions.Timeout as e:
+            raise ExtractionError("Timed out while fetching the URL.") from e
+        except requests.exceptions.RequestException as e:
+            raise ExtractionError(f"Could not fetch URL: {e}") from e
+
+        if resp.is_redirect or resp.is_permanent_redirect:
+            location = resp.headers.get("location")
+            resp.close()
+            if not location:
+                raise ExtractionError("Redirect response missing Location header.")
+            current_url = _validate_public_url(urljoin(current_url, location))
+            continue
+
+        try:
+            if resp.status_code >= 400:
+                raise ExtractionError(f"URL returned HTTP {resp.status_code}.")
+            content_type = (resp.headers.get("content-type") or "").lower()
+            # Read with cap
+            chunks = []
+            total = 0
+            for chunk in resp.iter_content(chunk_size=65536):
+                if not chunk:
+                    continue
+                chunks.append(chunk)
+                total += len(chunk)
+                if total > MAX_FETCH_BYTES:
+                    break
+            data = b"".join(chunks)
+            final_url = resp.url or current_url
+        finally:
+            resp.close()
+
+        if "application/pdf" in content_type or final_url.lower().endswith(".pdf"):
+            text = extract_text_from_pdf(data)
+            text = _clean_text(text)
+        elif "text/plain" in content_type:
+            text = extract_text_from_txt(data)
+        else:
+            encoding = resp.encoding or "utf-8"
+            try:
+                html = data.decode(encoding, errors="replace")
+            except Exception:
+                html = data.decode("utf-8", errors="replace")
+            text = extract_text_from_html(html)
+
+        # Strip the "Source:" prefix if extract_text_from_html added it; we return structured data
+        text = re.sub(r"^Source:\s+\S+\n\n", "", text).strip()
+        if len(text) < 80:
+            raise ExtractionError("Extracted job description is too short. Try pasting the JD text instead.")
+
+        return {
+            "text": text,
+            "source_url": final_url,
+            "content_type": content_type.split(";")[0].strip(),
+            "truncated": len(text) >= MAX_TEXT_CHARS - 50,
+        }
+
+    raise ExtractionError("Too many redirects while fetching the URL.")

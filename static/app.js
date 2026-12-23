@@ -99,7 +99,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url })
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || 'Failed to fetch JD.');
       fetchStatus.textContent = `Fetched ${data.text.length.toLocaleString()} characters.`;
       fetchStatus.classList.add('ok');
@@ -160,7 +160,7 @@
     setLoading(true);
     try {
       const res = await fetch('/api/analyze', { method: 'POST', body: fd });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || 'Analysis failed.');
       renderResults(data);
       resultsEl.classList.remove('hidden');

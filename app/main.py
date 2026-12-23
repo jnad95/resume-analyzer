@@ -1,7 +1,7 @@
 import os
 from typing import Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -28,6 +28,7 @@ app.add_middleware(
 )
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_TEXT_INPUT_CHARS = 120_000
 
 
 class JDUrlRequest(BaseModel):
@@ -59,6 +60,8 @@ def _read_resume(resume_file: Optional[UploadFile], resume_text: Optional[str]) 
         text = extract_text_from_upload(resume_file.filename, data)
         return text, f"file:{resume_file.filename}"
     if resume_text:
+        if len(resume_text) > MAX_TEXT_INPUT_CHARS:
+            raise ExtractionError("Pasted resume text is too long. Please shorten it and try again.")
         if len(resume_text) < 30:
             raise ExtractionError("Pasted resume text is too short. Please provide more detail.")
         return resume_text, "pasted_text"
@@ -70,6 +73,8 @@ def _read_jd(jd_url: Optional[str], jd_text: Optional[str]) -> tuple[str, dict]:
     jd_url = (jd_url or "").strip()
     meta = {"source": None}
     if jd_text:
+        if len(jd_text) > MAX_TEXT_INPUT_CHARS:
+            raise ExtractionError("Job description text is too long. Please shorten it and try again.")
         if len(jd_text) < 30:
             raise ExtractionError("Job description text is too short. Please provide more detail.")
         meta["source"] = "pasted_text"
@@ -86,11 +91,15 @@ def _read_jd(jd_url: Optional[str], jd_text: Optional[str]) -> tuple[str, dict]:
 
 @app.post("/api/analyze")
 async def analyze(
+    request: Request,
     resume_file: Optional[UploadFile] = File(default=None),
     resume_text: Optional[str] = Form(default=None),
     jd_text: Optional[str] = Form(default=None),
     jd_url: Optional[str] = Form(default=None),
 ):
+    content_length = request.headers.get("content-length")
+    if content_length and content_length.isdigit() and int(content_length) > MAX_UPLOAD_BYTES + 200_000:
+        raise HTTPException(status_code=413, detail="Request is too large.")
     try:
         resolved_resume_text, resume_source = _read_resume(resume_file, resume_text)
         resolved_jd_text, jd_meta = _read_jd(jd_url, jd_text)
