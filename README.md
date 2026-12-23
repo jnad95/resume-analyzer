@@ -1,52 +1,78 @@
 # Resume Analyzer
 
-A local web app that analyzes a resume against a job description and produces a match score, skill gaps, and actionable suggestions.
+A web app that analyzes a resume against a job description and produces a match score, skill gaps, and actionable suggestions.
+
+- **v1 (local full-stack):** FastAPI backend + browser UI. Supports JD fetch/parsing on the server.
+- **v2 (GitHub Pages):** fully client-side app in `docs/`. Runs entirely in the browser (no backend required).
+
+## Live Demo (v2, GitHub Pages)
+https://jnad95.github.io/resume-analyzer/
 
 ## Features
-- **Two JD input modes:** paste job description text or provide a job posting URL (the app fetches and extracts the JD).
-- **Two resume input modes:** upload a PDF/DOCX/TXT file or paste resume text.
+- **Two JD input modes:** paste job description text, or provide a job posting URL.
+- **Two resume input modes:** upload PDF/DOCX/TXT, or paste resume text.
 - **Analysis report:** overall match score, category breakdown (skills, experience relevance, keywords/ATS, education, formatting), matched/missing skills & keywords, strengths, gaps, and prioritized suggestions.
-- **Deterministic & local:** no API keys required; uses heuristic + TF-IDF similarity scoring.
-- **Robust handling:** file type/size validation, URL validation, fetch timeouts, graceful errors.
+- **Deterministic scoring:** keyword/skill coverage + text similarity + structure/quality heuristics (no API key/LLM).
+- **Privacy:** v2 analyzes locally in your browser; v1 processes locally on your machine.
 
-## Tech Stack
-- Backend: Python, FastAPI, Uvicorn
-- Parsing: pypdf, python-docx, BeautifulSoup
-- Scoring: scikit-learn (TF-IDF cosine similarity) + heuristics
-- Frontend: Vanilla HTML/CSS/JS
+## v2 (GitHub Pages / static) — Recommended for quick use
+**Path:** `docs/`
 
-## Project Structure
-```
-app/            # FastAPI app, analyzer, extractors
-static/         # frontend (index.html, styles.css, app.js)
-tests/          # pytest tests
-sample_data/    # sample resume/JD for quick try
-PRD.md          # product requirements (running doc)
+### Run locally
+```bash
+python3 -m http.server 8000 --directory docs
+# open http://127.0.0.1:8000
 ```
 
-## Setup & Run
+### How it works
+- PDF parsing: `pdf.js` (CDN)
+- DOCX parsing: `mammoth.js` (CDN)
+- Analysis: JavaScript port of the scoring heuristics
+- JD URL fetch: tries direct browser fetch; if blocked by CORS, falls back to `r.jina.ai` reader for public pages. If a site blocks both, paste the JD text.
+
+### v2 limitations
+- Some job posting URLs cannot be fetched from a browser due to CORS/login/paywalls; paste JD text in that case.
+- URL fallback uses `r.jina.ai` (third-party reader) for CORS-blocked public pages; JD content is sent to that service only when fallback is used.
+- PDF extraction depends on selectable text (scanned/image PDFs may not extract).
+
+## v1 (Local full-stack)
+**Path:** `app/` + `static/`
+
+### Setup & Run
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload
+# open http://127.0.0.1:8000
 ```
-Open http://127.0.0.1:8000
 
-## Run Tests
+### API
+- `GET /api/health` — health check
+- `POST /api/extract-jd` — body: `{ "url": "https://..." }` -> extracted JD text
+- `POST /api/analyze` — multipart form: `resume_file` (PDF/DOCX/TXT) or `resume_text`, plus `jd_text` or `jd_url`
+
+## Run Tests (v1)
 ```bash
 source .venv/bin/activate
 pytest -q
 ```
 
-## API
-- `GET /api/health` — health check
-- `POST /api/extract-jd` — body: `{ "url": "https://..." }` -> extracted JD text
-- `POST /api/analyze` — multipart form:
-  - `resume_file` (optional, PDF/DOCX/TXT) or `resume_text`
-  - `jd_text` or `jd_url`
+## Project Structure
+```text
+app/                 # v1 FastAPI app, analyzer, extractors
+static/              # v1 frontend (served by FastAPI)
+docs/                # v2 static GitHub Pages app
+tests/               # pytest tests (v1)
+sample_data/         # sample resume/JD
+.github/workflows/   # CI and Pages deploy
+PRD.md               # product requirements (running doc)
+```
+
+## Deploy Notes
+- **GitHub Pages:** hosts `docs/` (v2) via Actions workflow. No server needed.
+- **v1 backend hosting:** use a Python host (Render/Fly/Railway). Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
 
 ## Notes
-- Scoring is heuristic-based (keyword/skill coverage + text similarity + structure signals). Treat it as guidance, not a hiring decision.
-- No resume data is stored by the app.
-- See `PRD.md` for requirements, use cases, and status.
+- Scoring is heuristic guidance, not a hiring decision.
+- Do not commit secrets; none are required.
