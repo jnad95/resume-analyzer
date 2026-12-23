@@ -579,3 +579,29 @@ textarea::placeholder, .text-input::placeholder { color: #a8b0b3; }
   .actions { flex-direction: column; align-items: stretch; }
   .btn.ghost { text-align: center; }
 }
+
+/* Editor */
+.editor-card { margin-top: 18px; }
+.editor-head { display:flex; justify-content:space-between; gap:20px; align-items:flex-start; margin-bottom:16px; flex-wrap:wrap; }
+.editor-scorebox { background:#f7faf8; border:1px solid #dbe9e4; border-radius:12px; padding:14px 16px; min-width:220px; }
+.editor-score-label { font-size:12px; color:var(--ink-muted); font-weight:700; text-transform:uppercase; letter-spacing:.5px; }
+.editor-score-value { font-size:30px; font-weight:800; color:#1f5f53; margin-top:6px; font-family:"Iowan Old Style","Palatino","Georgia",serif; }
+.editor-score-sub { font-size:12px; color:var(--ink-muted); margin-top:4px; }
+.editor-grid { display:grid; grid-template-columns: 1.4fr .9fr; gap:18px; }
+.editor-main textarea { min-height: 360px; }
+.editor-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+.btn.small { padding:10px 14px; font-size:13px; min-width:auto; }
+.opt-block { padding:14px 0; border-bottom:1px solid #ece7de; }
+.opt-block:last-child { border-bottom:none; padding-bottom:0; }
+.opt-title { font-size:13px; font-weight:700; color:#2f3b3f; margin-bottom:10px; }
+.opt-list { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:10px; }
+.opt-list li { background:#faf9f6; border:1px solid #efece6; border-radius:10px; padding:10px 12px; }
+.opt-item-top { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.opt-title-text { font-size:13px; font-weight:700; color:#30403d; }
+.opt-gain { margin-left:auto; font-size:12px; font-weight:700; color:var(--brand); }
+.opt-detail { font-size:12px; color:#5f6c72; margin-top:6px; line-height:1.5; }
+.chips.actionable { gap:8px; }
+.chip-btn { border:1px solid #d8e7e2; background:#f3faf8; color:#1f6a5b; border-radius:999px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer; font-family:inherit; }
+.chip-btn:hover { background:#e8f5f1; }
+.chip-btn.neutral { background:#f7f6f3; border-color:#e5e1d9; color:#596467; }
+@media (max-width: 980px) { .editor-grid { grid-template-columns: 1fr; } }
