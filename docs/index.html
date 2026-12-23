@@ -89,6 +89,98 @@
 
     <div id="errorBox" class="error-box" role="alert" aria-live="polite"></div>
 
+    <section class="builder-section" id="builderSection">
+      <div class="results-header builder-top">
+        <div>
+          <p class="eyebrow">Phase 3 · Build & format</p>
+          <h2>Resume Builder</h2>
+          <p class="muted">Build from scratch or import your text, pick a template, then export a polished resume.</p>
+        </div>
+        <div class="builder-top-actions">
+          <button type="button" class="btn secondary small" id="loadSampleBuilderBtn">Load sample</button>
+          <button type="button" class="btn ghost small" id="clearBuilderBtn">Clear builder</button>
+        </div>
+      </div>
+
+      <div class="builder-grid">
+        <div class="card builder-form-card">
+          <h3>Resume content</h3>
+          <div class="builder-import">
+            <label class="field-label" for="builderImportText">Import / paste resume text (optional)</label>
+            <textarea id="builderImportText" rows="4" placeholder="Paste existing resume text here, then click “Format into template” to auto-fill fields..."></textarea>
+            <div class="builder-actions-row">
+              <button type="button" class="btn secondary small" id="importToBuilderBtn">Format into template</button>
+              <button type="button" class="btn ghost small" id="importFromAnalyzerBtn">Import from analyzer draft</button>
+            </div>
+          </div>
+
+          <div class="form-block">
+            <h4>Basics</h4>
+            <div class="form-grid">
+              <label>Full name<input id="b_name" class="text-input" placeholder="Alex Morgan" /></label>
+              <label>Target title<input id="b_title" class="text-input" placeholder="Senior Software Engineer" /></label>
+              <label>Email<input id="b_email" class="text-input" placeholder="alex@email.com" /></label>
+              <label>Phone<input id="b_phone" class="text-input" placeholder="(555) 123-4567" /></label>
+              <label>Location<input id="b_location" class="text-input" placeholder="San Francisco, CA" /></label>
+              <label>LinkedIn<input id="b_linkedin" class="text-input" placeholder="linkedin.com/in/alexmorgan" /></label>
+              <label class="span-2">Website / Portfolio<input id="b_website" class="text-input" placeholder="github.com/alexmorgan" /></label>
+            </div>
+          </div>
+
+          <div class="form-block">
+            <h4>Professional summary</h4>
+            <textarea id="b_summary" rows="4" placeholder="2-3 lines highlighting your experience, strengths, and target role..."></textarea>
+          </div>
+
+          <div class="form-block">
+            <h4>Skills</h4>
+            <textarea id="b_skills" rows="3" placeholder="Comma or new line separated: Python, React, SQL, AWS..."></textarea>
+          </div>
+
+          <div class="form-block">
+            <div class="form-block-head"><h4>Experience</h4><button type="button" class="btn ghost small" id="addExpBtn">+ Add</button></div>
+            <div id="experienceList" class="entry-list"></div>
+          </div>
+
+          <div class="form-block">
+            <div class="form-block-head"><h4>Education</h4><button type="button" class="btn ghost small" id="addEduBtn">+ Add</button></div>
+            <div id="educationList" class="entry-list"></div>
+          </div>
+
+          <div class="form-block">
+            <div class="form-block-head"><h4>Projects</h4><button type="button" class="btn ghost small" id="addProjBtn">+ Add</button></div>
+            <div id="projectList" class="entry-list"></div>
+          </div>
+
+          <div class="form-block">
+            <div class="form-block-head"><h4>Certifications</h4><button type="button" class="btn ghost small" id="addCertBtn">+ Add</button></div>
+            <div id="certList" class="entry-list"></div>
+          </div>
+        </div>
+
+        <div class="card builder-preview-card">
+          <div class="preview-head">
+            <div>
+              <h3>Template & preview</h3>
+              <p class="muted small">Choose a template. Preview updates live. Export when ready.</p>
+            </div>
+          </div>
+          <div class="template-picker" id="templatePicker"></div>
+          <div class="builder-actions-row export-row">
+            <button type="button" class="btn primary small" id="downloadPdfBtn">Download PDF</button>
+            <button type="button" class="btn secondary small" id="downloadHtmlBtn">Download HTML</button>
+            <button type="button" class="btn secondary small" id="downloadTxtBtn">Download TXT</button>
+            <button type="button" class="btn secondary small" id="copyResumeBtn">Copy text</button>
+            <button type="button" class="btn ghost small" id="sendToAnalyzerBtn">Send to analyzer</button>
+          </div>
+          <p class="help" id="builderStatus">Tip: fill the form or import text, then pick a template. PDF uses your browser’s print dialog (“Save as PDF”).</p>
+          <div class="resume-preview-shell">
+            <div id="resumePreview" class="resume-preview"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="results" class="results hidden" aria-live="polite">
       <div class="results-header">
         <div>

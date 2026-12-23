@@ -447,6 +447,434 @@
     return report;
   }
 
+  // ---------- Resume Builder / Templates (Phase 3) ----------
+  const TEMPLATES = [
+    { id:'ats', name:'ATS Clean', desc:'Single-column, parse-friendly.' },
+    { id:'classic', name:'Classic', desc:'Traditional serif layout.' },
+    { id:'modern', name:'Modern', desc:'Clean teal accents.' },
+    { id:'minimal', name:'Minimal', desc:'Airy and understated.' },
+    { id:'executive', name:'Executive', desc:'Leadership-focused.' },
+    { id:'compact', name:'Compact', desc:'Dense 1-page fit.' },
+    { id:'twocolumn', name:'Two Column', desc:'Sidebar for skills/contact.' },
+    { id:'elegant', name:'Elegant', desc:'Refined warm style.' },
+    { id:'tech', name:'Tech', desc:'Projects-forward for engineers.' },
+    { id:'professional', name:'Professional', desc:'Balanced recruiter-friendly.' },
+  ];
+
+  const builderState = { template: 'modern', data: emptyResume() };
+  const BUILDER_KEY = 'resume_analyzer_builder_v1';
+  const TEMPLATE_CSS = `
+  .resume-doc{background:#fff;color:#1f2a2e;padding:36px 40px;font-family:Arial,Helvetica,sans-serif;line-height:1.45;font-size:10.8pt;min-height:420px}
+  .r-header{margin-bottom:14px}
+  .r-name{font-size:24pt;font-weight:700;line-height:1.1;margin-bottom:4px}
+  .r-title{font-size:11pt;color:#445;margin-bottom:6px;font-weight:500}
+  .r-contact{font-size:9.5pt;color:#4f5d61;display:flex;flex-wrap:wrap;gap:4px 8px}
+  .r-sep{color:#99a6aa}
+  .r-section{margin-top:14px}
+  .r-section-title{font-size:10pt;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;margin:0 0 8px 0;padding-bottom:4px;border-bottom:1px solid #d8dde0;color:#1f2a2e}
+  .r-summary{margin:0;color:#334145;font-size:10.5pt}
+  .r-skills{display:flex;flex-wrap:wrap;gap:6px 10px}
+  .r-skill{font-size:9.8pt;color:#2d3a3d}
+  .r-entry{margin-bottom:10px}
+  .r-entry-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+  .r-entry-role{font-weight:700;font-size:10.5pt}
+  .r-entry-org{font-size:10pt;color:#455257}
+  .r-entry-date{font-size:9.5pt;color:#5a666a;white-space:nowrap}
+  .r-muted{color:#667275}
+  .r-link{font-size:9.5pt}
+  .r-bullets{margin:5px 0 0 18px;padding:0}
+  .r-bullets li{margin-bottom:3px;font-size:10.2pt}
+  .r-detail{font-size:10pt;color:#455257;margin-top:3px}
+  .r-cert{margin-bottom:4px;font-size:10.2pt}
+  .r-two-col{display:grid;grid-template-columns:220px 1fr;gap:24px}
+  .r-side{border-right:1px solid #e3e7e8;padding-right:18px}
+  .r-contact-stack div{font-size:9.5pt;margin-bottom:4px;color:#3f4b4f;word-break:break-word}
+  .template-ats{font-family:Arial,Helvetica,sans-serif}
+  .template-ats .r-name{font-size:20pt}
+  .template-ats .r-section-title{border-bottom:2px solid #222;letter-spacing:1px}
+  .template-ats .r-skill{background:none;padding:0}
+  .template-ats .r-skill::after{content:", "}
+  .template-ats .r-skill:last-child::after{content:""}
+  .template-classic{font-family:Georgia,"Times New Roman",serif}
+  .template-classic .r-header{text-align:center;border-bottom:1px solid #999;padding-bottom:12px}
+  .template-classic .r-contact{justify-content:center}
+  .template-classic .r-section-title{text-align:left;font-family:Georgia,serif}
+  .template-modern .r-name{color:#1f6a5b}
+  .template-modern .r-section-title{color:#1f6a5b;border-bottom-color:#b9d9d2}
+  .template-modern .r-skill{background:#eef8f5;color:#1f5f53;padding:3px 8px;border-radius:999px;font-size:9.2pt}
+  .template-minimal{padding:42px 44px}
+  .template-minimal .r-section-title{border-bottom:none;color:#666;font-weight:600;letter-spacing:2px}
+  .template-minimal .r-section{margin-top:18px}
+  .template-minimal .r-name{font-weight:500;letter-spacing:0.5px}
+  .template-executive{font-family:Georgia,"Times New Roman",serif}
+  .template-executive .r-name{font-size:26pt;color:#1e2f3a}
+  .template-executive .r-header{border-bottom:3px solid #1e2f3a;padding-bottom:14px}
+  .template-executive .r-section-title{color:#1e2f3a;border-bottom-color:#c8ced2}
+  .template-compact{padding:24px 28px;font-size:9.8pt}
+  .template-compact .r-name{font-size:18pt}
+  .template-compact .r-section{margin-top:9px}
+  .template-compact .r-entry{margin-bottom:6px}
+  .template-compact .r-bullets li{margin-bottom:1px}
+  .template-compact .r-section-title{margin-bottom:5px}
+  .template-twocolumn .r-side .r-name{font-size:20pt}
+  .template-twocolumn .r-side .r-section-title{font-size:9.5pt}
+  .template-twocolumn .r-side .r-skill{display:block;margin-bottom:4px}
+  .template-elegant{font-family:Georgia,"Times New Roman",serif}
+  .template-elegant .r-name{color:#6a4a2f}
+  .template-elegant .r-section-title{color:#6a4a2f;border-bottom-color:#dccfc2}
+  .template-elegant .r-header{border-bottom:1px solid #dccfc2;padding-bottom:12px}
+  .template-tech .r-name{font-family:Arial,Helvetica,sans-serif;color:#1a3658}
+  .template-tech .r-section-title{font-family:ui-monospace,Menlo,monospace;color:#1a3658;border-bottom-color:#bfd0e5}
+  .template-tech .r-skill{background:#f2f6fb;border:1px solid #d7e3f2;padding:3px 8px;border-radius:4px;font-size:9.2pt}
+  .template-professional .r-section-title{color:#245b86;border-bottom:2px solid #245b86}
+  .template-professional .r-name{color:#1e3d52}
+  .template-professional .r-skill{background:#f3f7fb;padding:3px 8px;border-radius:4px;font-size:9.2pt}
+  @media print{.resume-doc{padding:0}}
+  `;
+
+  function uid() { return 'id_' + Math.random().toString(36).slice(2,9); }
+  function emptyResume() {
+    return { name:'', title:'', email:'', phone:'', location:'', linkedin:'', website:'', summary:'', skills:'',
+      experience:[{id:uid(), role:'', company:'', location:'', start:'', end:'', bullets:''}],
+      education:[{id:uid(), degree:'', field:'', school:'', location:'', start:'', end:'', details:''}],
+      projects:[{id:uid(), name:'', link:'', bullets:''}],
+      certifications:[{id:uid(), name:'', issuer:'', year:''}] };
+  }
+  function sampleResume() {
+    return {
+      name:'Alex Morgan', title:'Senior Software Engineer', email:'alex.morgan@email.com', phone:'(555) 123-4567', location:'San Francisco, CA', linkedin:'linkedin.com/in/alexmorgan', website:'github.com/alexmorgan',
+      summary:'Product-focused Senior Software Engineer with 6+ years of experience building web applications and data products. Skilled in Python, React, and cloud systems, with a track record of shipping measurable impact.',
+      skills:'Python, JavaScript, TypeScript, React, Node.js, FastAPI, PostgreSQL, AWS, Docker, Kubernetes, CI/CD, REST APIs, Agile',
+      experience:[
+        {id:uid(), role:'Senior Software Engineer', company:'Acme Tech', location:'San Francisco, CA', start:'2021', end:'Present', bullets:'Built a customer analytics dashboard using React and FastAPI serving 50k+ monthly users\nDesigned REST APIs and PostgreSQL data pipelines, reducing report generation time by 40%\nDeployed services on AWS with Docker and CI/CD, improving release frequency by 2x'},
+        {id:uid(), role:'Software Engineer', company:'BrightApps', location:'San Jose, CA', start:'2018', end:'2021', bullets:'Developed web features with React and Node.js used by 10k+ customers\nAutomated Python data analysis scripts, saving 10 hours/week\nImproved test coverage and code review practices across the team'}
+      ],
+      education:[{id:uid(), degree:'B.S.', field:'Computer Science', school:'University of California, Davis', location:'Davis, CA', start:'2014', end:'2018', details:''}],
+      projects:[{id:uid(), name:'Resume Analyzer', link:'github.com/jnad95/resume-analyzer', bullets:'Built a browser-based resume/JD matcher with scoring and editable optimization workflow\nImplemented PDF/DOCX parsing and template-based resume export'}],
+      certifications:[{id:uid(), name:'AWS Cloud Practitioner', issuer:'Amazon Web Services', year:'2023'}]
+    };
+  }
+
+  function esc(s){ return escapeHtml(String(s||'')); }
+  function linesFrom(text){ return String(text||'').split(/\n+/).map(s=>s.replace(/^[\-•*\s]+/,'').trim()).filter(Boolean); }
+  function skillsFrom(text){ return String(text||'').split(/[\n,|]+/).map(s=>s.trim()).filter(Boolean); }
+  function contactItems(d){ return [d.email,d.phone,d.location,d.linkedin,d.website].map(x=>String(x||'').trim()).filter(Boolean); }
+  function hasExp(e){ return e.role||e.company||e.bullets; }
+  function hasEdu(e){ return e.degree||e.field||e.school||e.details; }
+  function hasProj(p){ return p.name||p.link||p.bullets; }
+  function hasCert(c){ return c.name||c.issuer||c.year; }
+
+  function saveBuilder(){ try { localStorage.setItem(BUILDER_KEY, JSON.stringify(builderState)); } catch(_){} }
+  function loadBuilder(){
+    try {
+      const raw = localStorage.getItem(BUILDER_KEY); if(!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.data) {
+        const d = Object.assign(emptyResume(), parsed.data);
+        d.experience = (d.experience&&d.experience.length?d.experience:emptyResume().experience).map(x=>Object.assign({id:uid(),role:'',company:'',location:'',start:'',end:'',bullets:''},x,{id:x.id||uid()}));
+        d.education = (d.education&&d.education.length?d.education:emptyResume().education).map(x=>Object.assign({id:uid(),degree:'',field:'',school:'',location:'',start:'',end:'',details:''},x,{id:x.id||uid()}));
+        d.projects = (d.projects&&d.projects.length?d.projects:emptyResume().projects).map(x=>Object.assign({id:uid(),name:'',link:'',bullets:''},x,{id:x.id||uid()}));
+        d.certifications = (d.certifications&&d.certifications.length?d.certifications:emptyResume().certifications).map(x=>Object.assign({id:uid(),name:'',issuer:'',year:''},x,{id:x.id||uid()}));
+        builderState.data = d;
+        if (TEMPLATES.some(t=>t.id===parsed.template)) builderState.template = parsed.template;
+      }
+    } catch(_){}
+  }
+
+  function collectBuilderFromForm(){
+    const d = builderState.data;
+    ['name','title','email','phone','location','linkedin','website','summary','skills'].forEach(k=>{ const el=$('b_'+k); if(el) d[k]=el.value; });
+    d.experience = Array.from(document.querySelectorAll('[data-exp-id]')).map(node=>({
+      id:node.dataset.expId, role:node.querySelector('[data-k="role"]').value, company:node.querySelector('[data-k="company"]').value,
+      location:node.querySelector('[data-k="location"]').value, start:node.querySelector('[data-k="start"]').value, end:node.querySelector('[data-k="end"]').value,
+      bullets:node.querySelector('[data-k="bullets"]').value }));
+    d.education = Array.from(document.querySelectorAll('[data-edu-id]')).map(node=>({
+      id:node.dataset.eduId, degree:node.querySelector('[data-k="degree"]').value, field:node.querySelector('[data-k="field"]').value, school:node.querySelector('[data-k="school"]').value,
+      location:node.querySelector('[data-k="location"]').value, start:node.querySelector('[data-k="start"]').value, end:node.querySelector('[data-k="end"]').value, details:node.querySelector('[data-k="details"]').value }));
+    d.projects = Array.from(document.querySelectorAll('[data-proj-id]')).map(node=>({
+      id:node.dataset.projId, name:node.querySelector('[data-k="name"]').value, link:node.querySelector('[data-k="link"]').value, bullets:node.querySelector('[data-k="bullets"]').value }));
+    d.certifications = Array.from(document.querySelectorAll('[data-cert-id]')).map(node=>({
+      id:node.dataset.certId, name:node.querySelector('[data-k="name"]').value, issuer:node.querySelector('[data-k="issuer"]').value, year:node.querySelector('[data-k="year"]').value }));
+  }
+
+  function bindBuilderInputs(){
+    ['name','title','email','phone','location','linkedin','website','summary','skills'].forEach(k=>{ const el=$('b_'+k); if(el) el.addEventListener('input', ()=>{ builderState.data[k]=el.value; syncBuilder(); }); });
+  }
+
+  function entryCard(inner, idAttr, id, removeLabel){
+    return `<div class="entry-card" ${idAttr}="${esc(id)}"><div class="entry-card-head"><span class="entry-card-title">Entry</span><button type="button" class="btn ghost small danger-text" data-remove="${esc(id)}">${esc(removeLabel)}</button></div>${inner}</div>`;
+  }
+  function wireRemoves(container, onRemove){ container.querySelectorAll('[data-remove]').forEach(btn=>btn.addEventListener('click', ()=>{ onRemove(btn.getAttribute('data-remove')); })); }
+
+  function renderBuilderForm(){
+    const d = builderState.data;
+    ['name','title','email','phone','location','linkedin','website','summary','skills'].forEach(k=>{ const el=$('b_'+k); if(el && el.value !== (d[k]||'')) el.value=d[k]||''; });
+
+    const exp = $('experienceList');
+    exp.innerHTML = d.experience.map(e=>entryCard(`
+      <div class="form-grid">
+        <label>Role / title<input class="text-input" data-k="role" value="${esc(e.role)}" placeholder="Software Engineer" /></label>
+        <label>Company<input class="text-input" data-k="company" value="${esc(e.company)}" placeholder="Company Name" /></label>
+        <label>Location<input class="text-input" data-k="location" value="${esc(e.location)}" placeholder="City, State" /></label>
+        <label>Start<input class="text-input" data-k="start" value="${esc(e.start)}" placeholder="2021" /></label>
+        <label>End<input class="text-input" data-k="end" value="${esc(e.end)}" placeholder="Present" /></label>
+        <label class="span-2 span-3">Bullets (one per line)<textarea rows="4" data-k="bullets" placeholder="- Led ...">${esc(e.bullets)}</textarea></label>
+      </div>`, 'data-exp-id', e.id, 'Remove')).join('');
+    wireRemoves(exp, (id)=>{ builderState.data.experience = builderState.data.experience.filter(x=>x.id!==id); if(!builderState.data.experience.length) builderState.data.experience.push({id:uid(),role:'',company:'',location:'',start:'',end:'',bullets:''}); renderBuilderForm(); syncBuilder(); });
+    exp.querySelectorAll('[data-exp-id]').forEach(node=>node.querySelectorAll('input,textarea').forEach(inp=>inp.addEventListener('input', ()=>{ const item=builderState.data.experience.find(x=>x.id===node.dataset.expId); if(item) item[inp.dataset.k]=inp.value; syncBuilder(); })));
+
+    const edu = $('educationList');
+    edu.innerHTML = d.education.map(e=>entryCard(`
+      <div class="form-grid">
+        <label>Degree<input class="text-input" data-k="degree" value="${esc(e.degree)}" placeholder="B.S." /></label>
+        <label>Field<input class="text-input" data-k="field" value="${esc(e.field)}" placeholder="Computer Science" /></label>
+        <label>School<input class="text-input" data-k="school" value="${esc(e.school)}" placeholder="University" /></label>
+        <label>Location<input class="text-input" data-k="location" value="${esc(e.location)}" placeholder="City, State" /></label>
+        <label>Start<input class="text-input" data-k="start" value="${esc(e.start)}" placeholder="2014" /></label>
+        <label>End<input class="text-input" data-k="end" value="${esc(e.end)}" placeholder="2018" /></label>
+        <label class="span-2 span-3">Details (optional)<input class="text-input" data-k="details" value="${esc(e.details)}" placeholder="GPA, honors, coursework" /></label>
+      </div>`, 'data-edu-id', e.id, 'Remove')).join('');
+    wireRemoves(edu, (id)=>{ builderState.data.education = builderState.data.education.filter(x=>x.id!==id); if(!builderState.data.education.length) builderState.data.education.push({id:uid(),degree:'',field:'',school:'',location:'',start:'',end:'',details:''}); renderBuilderForm(); syncBuilder(); });
+    edu.querySelectorAll('[data-edu-id]').forEach(node=>node.querySelectorAll('input,textarea').forEach(inp=>inp.addEventListener('input', ()=>{ const item=builderState.data.education.find(x=>x.id===node.dataset.eduId); if(item) item[inp.dataset.k]=inp.value; syncBuilder(); })));
+
+    const proj = $('projectList');
+    proj.innerHTML = d.projects.map(e=>entryCard(`
+      <div class="form-grid">
+        <label>Project name<input class="text-input" data-k="name" value="${esc(e.name)}" placeholder="Project name" /></label>
+        <label>Link<input class="text-input" data-k="link" value="${esc(e.link)}" placeholder="github.com/..." /></label>
+        <label class="span-2 span-3">Bullets (one per line)<textarea rows="3" data-k="bullets" placeholder="What you built and impact...">${esc(e.bullets)}</textarea></label>
+      </div>`, 'data-proj-id', e.id, 'Remove')).join('');
+    wireRemoves(proj, (id)=>{ builderState.data.projects = builderState.data.projects.filter(x=>x.id!==id); if(!builderState.data.projects.length) builderState.data.projects.push({id:uid(),name:'',link:'',bullets:''}); renderBuilderForm(); syncBuilder(); });
+    proj.querySelectorAll('[data-proj-id]').forEach(node=>node.querySelectorAll('input,textarea').forEach(inp=>inp.addEventListener('input', ()=>{ const item=builderState.data.projects.find(x=>x.id===node.dataset.projId); if(item) item[inp.dataset.k]=inp.value; syncBuilder(); })));
+
+    const cert = $('certList');
+    cert.innerHTML = d.certifications.map(e=>entryCard(`
+      <div class="form-grid">
+        <label>Certification<input class="text-input" data-k="name" value="${esc(e.name)}" placeholder="AWS Cloud Practitioner" /></label>
+        <label>Issuer<input class="text-input" data-k="issuer" value="${esc(e.issuer)}" placeholder="Amazon" /></label>
+        <label>Year<input class="text-input" data-k="year" value="${esc(e.year)}" placeholder="2024" /></label>
+      </div>`, 'data-cert-id', e.id, 'Remove')).join('');
+    wireRemoves(cert, (id)=>{ builderState.data.certifications = builderState.data.certifications.filter(x=>x.id!==id); if(!builderState.data.certifications.length) builderState.data.certifications.push({id:uid(),name:'',issuer:'',year:''}); renderBuilderForm(); syncBuilder(); });
+    cert.querySelectorAll('[data-cert-id]').forEach(node=>node.querySelectorAll('input,textarea').forEach(inp=>inp.addEventListener('input', ()=>{ const item=builderState.data.certifications.find(x=>x.id===node.dataset.certId); if(item) item[inp.dataset.k]=inp.value; syncBuilder(); })));
+  }
+
+  function renderTemplatePicker(){
+    const picker = $('templatePicker'); if (!picker) return;
+    picker.innerHTML = TEMPLATES.map(t => `<button type="button" class="template-card ${builderState.template===t.id?'active':''}" data-template="${t.id}"><span class="template-name">${esc(t.name)}</span><span class="template-desc">${esc(t.desc)}</span></button>`).join('');
+    picker.querySelectorAll('[data-template]').forEach(btn=>btn.addEventListener('click', ()=>{ builderState.template = btn.getAttribute('data-template'); renderTemplatePicker(); syncBuilder(); }));
+  }
+
+  function resumeToPlainText(d){
+    const out = [];
+    if (d.name) out.push(d.name);
+    if (d.title) out.push(d.title);
+    const contact = contactItems(d); if (contact.length) out.push(contact.join(' | '));
+    if (d.summary) out.push('', 'SUMMARY', d.summary);
+    const skills = skillsFrom(d.skills); if (skills.length) out.push('', 'SKILLS', skills.join(', '));
+    const exps = d.experience.filter(hasExp);
+    if (exps.length){ out.push('', 'EXPERIENCE'); exps.forEach(e=>{ const head=[e.role,e.company].filter(Boolean).join(' — '); const meta=[e.location,[e.start,e.end].filter(Boolean).join(' - ')].filter(Boolean).join(' | '); if(head) out.push(head); if(meta) out.push(meta); linesFrom(e.bullets).forEach(b=>out.push('- '+b)); out.push(''); }); }
+    const edus = d.education.filter(hasEdu);
+    if (edus.length){ out.push('EDUCATION'); edus.forEach(e=>{ const degree=[e.degree,e.field].filter(Boolean).join(', '); const head=[degree,e.school].filter(Boolean).join(' — '); const meta=[e.location,[e.start,e.end].filter(Boolean).join(' - ')].filter(Boolean).join(' | '); if(head) out.push(head); if(meta) out.push(meta); if(e.details) out.push(e.details); out.push(''); }); }
+    const projs = d.projects.filter(hasProj);
+    if (projs.length){ out.push('PROJECTS'); projs.forEach(p=>{ const head=[p.name,p.link].filter(Boolean).join(' — '); if(head) out.push(head); linesFrom(p.bullets).forEach(b=>out.push('- '+b)); out.push(''); }); }
+    const certs = d.certifications.filter(hasCert);
+    if (certs.length){ out.push('CERTIFICATIONS'); certs.forEach(c=>{ out.push([c.name,c.issuer,c.year].filter(Boolean).join(' — ')); }); }
+    return out.join('\n').replace(/\n{3,}/g,'\n\n').trim() + '\n';
+  }
+
+  function renderBullets(text){ const items=linesFrom(text); if(!items.length) return ''; return `<ul class="r-bullets">${items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>`; }
+  function joinMeta(parts){ return parts.filter(Boolean).join(' · '); }
+  function dateRange(s,e){ return [s,e].filter(Boolean).join(' – '); }
+
+  function sectionHtml(title, body, cls=''){ if(!body) return ''; return `<section class="r-section ${cls}"><h3 class="r-section-title">${esc(title)}</h3>${body}</section>`; }
+
+  function renderResumeHtml(d, templateId){
+    const name = esc(d.name || 'Your Name');
+    const title = d.title ? `<div class="r-title">${esc(d.title)}</div>` : '';
+    const contact = contactItems(d).map(c=>`<span>${esc(c)}</span>`).join('<span class="r-sep">•</span>');
+    const summary = d.summary ? `<p class="r-summary">${esc(d.summary)}</p>` : '';
+    const skills = skillsFrom(d.skills);
+    const skillsHtml = skills.length ? `<div class="r-skills">${skills.map(s=>`<span class="r-skill">${esc(s)}</span>`).join('')}</div>` : '';
+    const expHtml = d.experience.filter(hasExp).map(e=>`<div class="r-entry"><div class="r-entry-head"><div><div class="r-entry-role">${esc(e.role||'Role')}</div><div class="r-entry-org">${esc(e.company||'Company')}${e.location?` <span class="r-muted">· ${esc(e.location)}</span>`:''}</div></div><div class="r-entry-date">${esc(dateRange(e.start,e.end))}</div></div>${renderBullets(e.bullets)}</div>`).join('');
+    const eduHtml = d.education.filter(hasEdu).map(e=>`<div class="r-entry"><div class="r-entry-head"><div><div class="r-entry-role">${esc([e.degree,e.field].filter(Boolean).join(', ')||'Degree')}</div><div class="r-entry-org">${esc(e.school||'School')}${e.location?` <span class="r-muted">· ${esc(e.location)}</span>`:''}</div></div><div class="r-entry-date">${esc(dateRange(e.start,e.end))}</div></div>${e.details?`<div class="r-detail">${esc(e.details)}</div>`:''}</div>`).join('');
+    const projHtml = d.projects.filter(hasProj).map(p=>`<div class="r-entry"><div class="r-entry-head"><div><div class="r-entry-role">${esc(p.name||'Project')}</div>${p.link?`<div class="r-entry-org r-link">${esc(p.link)}</div>`:''}</div></div>${renderBullets(p.bullets)}</div>`).join('');
+    const certHtml = d.certifications.filter(hasCert).map(c=>`<div class="r-cert"><span class="r-cert-name">${esc(c.name||'Certification')}</span>${c.issuer?`<span class="r-muted"> — ${esc(c.issuer)}</span>`:''}${c.year?`<span class="r-muted"> (${esc(c.year)})</span>`:''}</div>`).join('');
+
+    const summarySec = sectionHtml('Summary', summary);
+    const skillsSec = sectionHtml('Skills', skillsHtml);
+    const expSec = sectionHtml('Experience', expHtml);
+    const eduSec = sectionHtml('Education', eduHtml);
+    const projSec = sectionHtml('Projects', projHtml);
+    const certSec = sectionHtml('Certifications', certHtml);
+
+    const header = `<header class="r-header"><div class="r-name">${name}</div>${title}<div class="r-contact">${contact||'<span class="r-muted">email • phone • location</span>'}</div></header>`;
+    const sidebarHeader = `<header class="r-header"><div class="r-name">${name}</div>${title}</header>`;
+    const contactSec = sectionHtml('Contact', contact ? `<div class="r-contact-stack">${contactItems(d).map(c=>`<div>${esc(c)}</div>`).join('')}</div>` : '');
+
+    let body = '';
+    if (templateId === 'twocolumn') {
+      body = `<div class="r-two-col"><aside class="r-side">${sidebarHeader}${contactSec}${skillsSec}${eduSec}${certSec}</aside><main class="r-main">${summarySec}${expSec}${projSec}</main></div>`;
+    } else if (templateId === 'tech') {
+      body = `${header}${summarySec}${skillsSec}${expSec}${projSec}${eduSec}${certSec}`;
+    } else if (templateId === 'executive') {
+      body = `${header}${summarySec}${expSec}${skillsSec}${eduSec}${certSec}${projSec}`;
+    } else {
+      body = `${header}${summarySec}${skillsSec}${expSec}${projSec}${eduSec}${certSec}`;
+    }
+    return `<div class="resume-doc template-${esc(templateId)}">${body}</div>`;
+  }
+
+  function syncBuilder(){
+    saveBuilder();
+    const preview = $('resumePreview');
+    if (preview) preview.innerHTML = renderResumeHtml(builderState.data, builderState.template);
+    const status = $('builderStatus');
+    if (status) status.textContent = `Template: ${TEMPLATES.find(t=>t.id===builderState.template)?.name || builderState.template}. Preview updates live.`;
+  }
+
+  function setBuilderData(data){
+    builderState.data = Object.assign(emptyResume(), data);
+    ['experience','education','projects','certifications'].forEach(k=>{ if(!builderState.data[k] || !builderState.data[k].length) builderState.data[k]=emptyResume()[k]; });
+    renderBuilderForm();
+    syncBuilder();
+  }
+
+  function parseResumeTextToData(text){
+    const raw = String(text||'').replace(/\r/g,'').trim();
+    const d = emptyResume();
+    if (!raw) return d;
+    const lines = raw.split('\n').map(l=>l.trim()).filter((l,i,arr)=> !(l==='' && arr[i-1]===''));
+    const first = lines.filter(Boolean).slice(0,6);
+    d.name = first.find(l=>l.length<50 && /^[A-Za-z][A-Za-z .'-]+$/.test(l) && !/@/.test(l)) || first[0] || '';
+    const titleCand = first.find(l=>l!==d.name && /engineer|developer|manager|designer|analyst|scientist|consultant|specialist|director|lead|product|marketing|sales/i.test(l) && l.length<70);
+    if (titleCand) d.title = titleCand;
+    const contact = extractContactInfo(raw);
+    d.email = contact.email || ''; d.phone = contact.phone || '';
+    const loc = raw.match(/\b([A-Z][a-zA-Z.\s]+,\s*[A-Z]{2,}|[A-Z][a-zA-Z.\s]+,\s*[A-Z][a-zA-Z.\s]+)\b/);
+    d.location = loc ? loc[0].trim() : '';
+    const li = raw.match(/(linkedin\.com\/[A-Za-z0-9_\-\/]+)/i); if (li) d.linkedin = li[1];
+    const web = raw.match(/(github\.com\/[A-Za-z0-9_\-\/]+|[a-z0-9.-]+\.(?:com|io|dev|me)\/[A-Za-z0-9_\-\/]+)/i); if (web && (!li || web[1]!==li[1])) d.website = web[1];
+
+    const sectionMap = {summary:'summary',experience:'experience',education:'education',skills:'skills',projects:'projects',certifications:'certifications'};
+    const found = [];
+    lines.forEach((line, idx)=>{
+      const clean=line.toLowerCase().replace(/[^a-z\s]/g,'').trim();
+      for (const [key, pat] of Object.entries(SECTION_PATTERNS)) {
+        if (pat.test(clean) && clean.length < 40) { found.push({key, idx}); break; }
+      }
+    });
+    const unique = []; const seenS=new Set();
+    found.sort((a,b)=>a.idx-b.idx).forEach(f=>{ if(seenS.has(f.key)) return; seenS.add(f.key); unique.push(f); });
+    const blocks = {};
+    for (let i=0;i<unique.length;i++){ const start=unique[i].idx+1; const end=i+1<unique.length?unique[i+1].idx:lines.length; blocks[unique[i].key]=lines.slice(start,end).filter(Boolean); }
+
+    if (blocks.summary) d.summary = blocks.summary.join(' ');
+    if (blocks.skills) d.skills = blocks.skills.join(', ').replace(/^[\-•]\s*/gm,'');
+    else { const sk = extractSkills(raw); if (sk.length) d.skills = sk.slice(0,18).join(', '); }
+
+    if (blocks.experience) {
+      const entries=[]; let cur=null;
+      blocks.experience.forEach(line=>{
+        const isBullet=/^[-•*]/.test(line);
+        const isDate=/\b(20\d{2}|19\d{2}|present|current)\b/i.test(line) && line.length<60;
+        const isRole=/\b(engineer|developer|manager|analyst|designer|consultant|lead|director|intern|specialist|scientist|architect|product|marketing|sales)\b/i.test(line) && line.length<80;
+        if (!cur || (!isBullet && !isDate && isRole && (cur.bullets || cur.company))) { if(cur) entries.push(cur); const roleLine=line.replace(/^[-•*]\s*/,''); let role=roleLine, company='', loc=''; const parts=roleLine.split(/\s+[—–\-]\s+|\s+\|\s+|\s+ at \s+/i); if(parts.length>=2){ role=parts[0].trim(); company=parts[1].trim(); if(parts[2]) loc=parts[2].trim(); }
+          const cm = company.match(/^(.*?)(?:,\s*([A-Z][a-zA-Z.\s]+,\s*[A-Z]{2,}|[A-Z][a-zA-Z.\s]+,\s*[A-Z][a-zA-Z.\s]+))$/); if(cm){ company=cm[1].trim(); loc=loc||cm[2].trim(); }
+          const dm = roleLine.match(/^(.+?)\s+at\s+(.+)$/i); if (dm && parts.length<2) { role=dm[1].trim(); company=dm[2].trim(); }
+          cur={id:uid(),role,company,location:loc,start:'',end:'',bullets:''}; return; }
+        if (!cur.company && !isBullet && !isDate && cur.role !== line) { const cm=line.match(/^(.*?)(?:,\s*([A-Z][a-zA-Z.\s]+,\s*[A-Z]{2,}))$/); if(cm){cur.company=cm[1].trim(); cur.location=cur.location||cm[2].trim();} else {cur.company=line;} return; }
+        if (isDate) { const m=line.match(/((?:19|20)\d{2})\s*(?:[-–to]+)\s*((?:19|20)\d{2}|present|current)/i); if(m){cur.start=m[1];cur.end=m[2];} else {cur.end=line;} return; }
+        if (isBullet || line.length>20) cur.bullets += (cur.bullets?'\n':'') + line.replace(/^[-•*]\s*/,'');
+      });
+      if(cur) entries.push(cur);
+      if(entries.length) d.experience = entries.slice(0,6);
+    }
+
+    if (blocks.education) {
+      const entries=[]; let cur=null;
+      blocks.education.forEach(line=>{
+        const isDegree=/\b(b\.?s\.?|b\.?a\.?|m\.?s\.?|m\.?b\.?a\.?|bachelor|master|ph\.?d|associate|diploma)\b/i.test(line);
+        if (isDegree || !cur) { if(cur) entries.push(cur); let degree=line,school='',field='',loc=''; const parts=line.split(/\s+[—–\-]\s+|\s+\|\s+/); if(parts.length>=2){ degree=parts[0].trim(); school=parts[1].trim(); if(parts[2]) loc=parts[2].trim(); }
+          const dm=degree.match(/^(B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?B\.?A\.?|Ph\.?D\.?|Bachelor(?:'s)?|Master(?:'s)?|Associate)\s*(?:in|of)?\s*(.*)$/i); if(dm){ degree=dm[1].replace(/\./g,'').toUpperCase().endsWith('S')||dm[1].includes('.')?dm[1]:dm[1]; field=dm[2].trim(); }
+          const yr=line.match(/\b((?:19|20)\d{2})\b/); 
+          cur={id:uid(),degree,field,school,location:loc,start:'',end:yr?yr[1]:'',details:''}; return; }
+        if (!cur.school) cur.school=line; else cur.details += (cur.details?' ':'')+line;
+        const m=line.match(/((?:19|20)\d{2})/g); if(m){ cur.start=cur.start||m[0]; cur.end=cur.end||m[1]||cur.end; }
+      });
+      if(cur) entries.push(cur);
+      if(entries.length) d.education = entries.slice(0,4);
+    }
+
+    if (blocks.projects) {
+      const entries=[]; let cur=null;
+      blocks.projects.forEach(line=>{
+        const isBullet=/^[-•*]/.test(line);
+        if (!cur || (!isBullet && line.length<70 && !cur.bullets)) { if(cur) entries.push(cur); cur={id:uid(),name:line.replace(/^[-•*]\s*/,''),link:'',bullets:''}; return; }
+        cur.bullets += (cur.bullets?'\n':'') + line.replace(/^[-•*]\s*/,'');
+      });
+      if(cur) entries.push(cur);
+      if(entries.length) d.projects = entries.slice(0,6);
+    }
+
+    if (blocks.certifications) {
+      d.certifications = blocks.certifications.map(line=>{ const m=line.match(/(.*?)(?:\s*[-–|]\s*(.*?))?(?:\s*\(?((?:19|20)\d{2})\)?)?$/); return {id:uid(), name:(m?.[1]||line).trim(), issuer:(m?.[2]||'').trim(), year:(m?.[3]||'').trim()}; }).slice(0,8);
+    }
+
+    if (!d.summary) {
+      const maybe = raw.split('\n').map(x=>x.trim()).filter(Boolean).find(l=>l.length>60 && !/@/.test(l) && !/^\s*(experience|education|skills|projects)\b/i.test(l) && l.split(/\s+/).length>12);
+      if (maybe) d.summary = maybe;
+    }
+    return d;
+  }
+
+  function downloadBlob(filename, content, type){
+    const blob=new Blob([content],{type}); const a=document.createElement('a'); const url=URL.createObjectURL(blob); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+
+  function slugifyName(name){ return String(name||'resume').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40) || 'resume'; }
+
+  function buildStandaloneHtml(d, templateId){
+    const body = renderResumeHtml(d, templateId);
+    const css = document.getElementById('resumeTemplateStyles')?.textContent || '';
+    return `<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><title>${esc(d.name||'Resume')}</title><style>${css}body{margin:0;background:#f3f5f5;padding:24px}.resume-doc{max-width:900px;margin:0 auto}@media print{body{background:#fff;padding:0}.resume-doc{max-width:none}}</style></head><body>${body}</body></html>`;
+  }
+
+  function exportPdf(){
+    const d = builderState.data; const body = renderResumeHtml(d, builderState.template);
+    const css = document.getElementById('resumeTemplateStyles')?.textContent || '';
+    const win = window.open('', '_blank');
+    if (!win) { setBuilderStatus('Popup blocked. Allow popups to download PDF.'); return; }
+    win.document.write(`<!doctype html><html><head><meta charset="UTF-8"><title>${esc(d.name||'Resume')}</title><style>${css}body{margin:0;padding:0;background:#fff}.resume-doc{max-width:none;margin:0;box-shadow:none}@page{margin:0.5in}</style></head><body>${body}<script>window.onload=()=>{window.focus();window.print();};</script></body></html>`);
+    win.document.close();
+    setBuilderStatus('Print dialog opened. Choose “Save as PDF”.');
+  }
+
+  function setBuilderStatus(msg){ const el=$('builderStatus'); if(el) el.textContent=msg; }
+
+  function initBuilder(){
+    if (!$('builderSection')) return;
+    loadBuilder();
+    renderTemplatePicker();
+    bindBuilderInputs();
+    renderBuilderForm();
+    syncBuilder();
+
+    $('addExpBtn').addEventListener('click', ()=>{ collectBuilderFromForm(); builderState.data.experience.push({id:uid(),role:'',company:'',location:'',start:'',end:'',bullets:''}); renderBuilderForm(); syncBuilder(); });
+    $('addEduBtn').addEventListener('click', ()=>{ collectBuilderFromForm(); builderState.data.education.push({id:uid(),degree:'',field:'',school:'',location:'',start:'',end:'',details:''}); renderBuilderForm(); syncBuilder(); });
+    $('addProjBtn').addEventListener('click', ()=>{ collectBuilderFromForm(); builderState.data.projects.push({id:uid(),name:'',link:'',bullets:''}); renderBuilderForm(); syncBuilder(); });
+    $('addCertBtn').addEventListener('click', ()=>{ collectBuilderFromForm(); builderState.data.certifications.push({id:uid(),name:'',issuer:'',year:''}); renderBuilderForm(); syncBuilder(); });
+
+    $('loadSampleBuilderBtn').addEventListener('click', ()=>{ setBuilderData(sampleResume()); setBuilderStatus('Sample resume loaded. Pick a template and export.'); });
+    $('clearBuilderBtn').addEventListener('click', ()=>{ if(!confirm('Clear the builder form and preview?')) return; builderState.template='modern'; setBuilderData(emptyResume()); renderTemplatePicker(); setBuilderStatus('Builder cleared.'); });
+    $('importToBuilderBtn').addEventListener('click', ()=>{ const text = $('builderImportText').value.trim(); if(!text){ setBuilderStatus('Paste resume text first, or use “Import from analyzer draft”.'); return; } setBuilderData(parseResumeTextToData(text)); setBuilderStatus('Imported text into builder fields. Review and adjust before exporting.'); });
+    $('importFromAnalyzerBtn').addEventListener('click', ()=>{ const text = (resumeEditor?.value || currentResumeText || $('resumeText')?.value || '').trim(); if(!text){ setBuilderStatus('No analyzer resume text found. Analyze or paste a resume first.'); return; } $('builderImportText').value = text; setBuilderData(parseResumeTextToData(text)); setBuilderStatus('Imported analyzer draft into builder.'); document.getElementById('builderSection').scrollIntoView({behavior:'smooth'}); });
+    $('downloadPdfBtn').addEventListener('click', ()=>{ collectBuilderFromForm(); syncBuilder(); exportPdf(); });
+    $('downloadHtmlBtn').addEventListener('click', ()=>{ collectBuilderFromForm(); const d=builderState.data; downloadBlob(slugifyName(d.name)+'-resume.html', buildStandaloneHtml(d,builderState.template), 'text/html;charset=utf-8'); setBuilderStatus('Downloaded HTML resume.'); });
+    $('downloadTxtBtn').addEventListener('click', ()=>{ collectBuilderFromForm(); const d=builderState.data; downloadBlob(slugifyName(d.name)+'-resume.txt', resumeToPlainText(d), 'text/plain;charset=utf-8'); setBuilderStatus('Downloaded TXT resume.'); });
+    $('copyResumeBtn').addEventListener('click', async ()=>{ collectBuilderFromForm(); try { await navigator.clipboard.writeText(resumeToPlainText(builderState.data)); setBuilderStatus('Copied plain-text resume.'); } catch(_){ setBuilderStatus('Could not copy in this browser context.'); } });
+    $('sendToAnalyzerBtn').addEventListener('click', ()=>{ collectBuilderFromForm(); const txt = resumeToPlainText(builderState.data); $('resumeText').value = txt; document.querySelectorAll('[data-tabs="resume"] .tab').forEach(t=>t.classList.toggle('active', t.dataset.tab==='resume-text')); document.querySelectorAll('#resume-file,#resume-text').forEach(p=>p.classList.toggle('active', p.id==='resume-text')); currentResumeText = txt; if (resumeEditor) resumeEditor.value = txt; setBuilderStatus('Sent formatted resume text to analyzer. Add a JD and click Analyze.'); window.scrollTo({top:0, behavior:'smooth'}); });
+  }
+
   // ---------- wiring ----------
   fetchJdBtn.addEventListener('click', async () => {
     const url = jdUrlEl.value.trim();
@@ -725,4 +1153,6 @@
   function renderChips(id, items, kind, emptyText) { const el=$(id); if(!items||items.length===0){ el.innerHTML=`<span class="chip empty">${escapeHtml(emptyText)}</span>`; return;} el.innerHTML=items.map(item=>`<span class="chip ${kind}">${escapeHtml(String(item))}</span>`).join(''); }
   function renderList(id, items, emptyText) { const el=$(id); if(!items||items.length===0){ el.innerHTML=`<li>${escapeHtml(emptyText)}</li>`; return;} el.innerHTML=items.map(item=>`<li>${escapeHtml(String(item))}</li>`).join(''); }
   function setScoreRing(score) { const deg=Math.round((clampNum(score,0,100)/100)*360); const color=score>=75?'#1f7a6a':score>=50?'#d4872f':'#d45a4a'; $('scoreRing').style.background=`conic-gradient(${color} ${deg}deg, #e6e1d8 ${deg}deg)`; $('scoreLabel').style.color=color; }
+
+  initBuilder();
 })();

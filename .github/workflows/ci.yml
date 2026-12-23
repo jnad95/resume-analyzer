@@ -42,8 +42,11 @@ jobs:
           css = Path('docs/styles.css').read_text()
           for marker in ['resumeEditor', 'applyAllBtn', 'reanalyzeBtn', 'downloadBtn']:
             assert marker in html and marker in js, f'missing {marker}'
+          for marker in ['builderSection', 'templatePicker', 'resumePreview', 'downloadPdfBtn', 'importToBuilderBtn']:
+            assert marker in html and marker in js, f'missing {marker}'
           assert 'editorCard' in html
           assert '.editor-card' in css
+          assert '.resume-doc' in css
           print('static app ok')
           PY
 

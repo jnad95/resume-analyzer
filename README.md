@@ -13,6 +13,7 @@ https://jnad95.github.io/resume-analyzer/
 - **Two resume input modes:** upload PDF/DOCX/TXT, or paste resume text.
 - **Analysis report:** overall match score, category breakdown (skills, experience relevance, keywords/ATS, education, formatting), matched/missing skills & keywords, strengths, gaps, and prioritized suggestions.
 - **Resume Editor (v2):** edit extracted/pasted resume text, get a prioritized optimization plan with estimated score ceiling, click missing skills/keywords to add them, apply recommended fixes in one click, re-analyze the draft, copy text, reset to original, and download `resume-edited.txt`.
+- **Resume Builder + Templates (v3/Phase 3):** build a resume from structured fields (or import/format existing text), choose from 10 professional templates, preview live, and export as PDF (print), HTML, or TXT.
 - **Deterministic scoring:** keyword/skill coverage + text similarity + structure/quality heuristics (no API key/LLM).
 - **Privacy:** v2 analyzes locally in your browser; v1 processes locally on your machine.
 
@@ -37,6 +38,13 @@ python3 -m http.server 8000 --directory docs
 3. Edit the draft directly, click missing skill/keyword chips, or click **Apply all recommended fixes**.
 4. Click **Re-analyze draft** to refresh the score and recommendations.
 5. **Download .txt** (or **Copy text**), then **Reset to original** if needed.
+
+### Resume Builder / Formatter (Phase 3)
+- **10 templates:** ATS Clean, Classic, Modern, Minimal, Executive, Compact, Two Column, Elegant, Tech, Professional.
+- **Builder:** structured fields for basics, summary, skills, experience, education, projects, certifications; add/remove entries; autosaves locally in browser.
+- **Formatter:** paste/import existing resume text and auto-fill builder fields (best-effort), then render in any template.
+- **Exports:** Download PDF (browser print / Save as PDF), Download HTML, Download TXT, Copy text.
+- **Analyzer integration:** “Send to analyzer” moves formatted text into the analyzer; “Import from analyzer draft” pulls analyzed/edited text into the builder.
 
 ### v2 limitations
 - Some job posting URLs cannot be fetched from a browser due to CORS/login/paywalls; paste JD text in that case.
