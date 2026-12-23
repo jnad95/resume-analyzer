@@ -107,3 +107,16 @@ def test_extract_jd_endpoint(monkeypatch):
 def test_extract_jd_bad_url():
     r = client.post("/api/extract-jd", json={"url": "not-a-url"})
     assert r.status_code == 400
+
+
+def test_extract_jd_blocks_localhost():
+    r = client.post("/api/extract-jd", json={"url": "http://127.0.0.1:8000/job"})
+    assert r.status_code == 400
+    assert "not allowed" in r.json()["detail"].lower()
+
+
+def test_analyze_rejects_oversized_text():
+    big = "A" * 130000
+    r = client.post("/api/analyze", data={"resume_text": big, "jd_text": "Need python developer with enough text."})
+    assert r.status_code == 400
+    assert "too long" in r.json()["detail"].lower()

@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Syntax check
+        run: python -m compileall app tests
+
+      - name: Run tests
+        run: pytest -q
+
+      - name: Smoke check API
+        run: |
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+          from app.main import app
+          c = TestClient(app)
+          r = c.get('/api/health')
+          assert r.status_code == 200
+          r = c.post('/api/analyze', data={'resume_text': 'Jane Doe jane@test.com 555-111-2222 Skills Python SQL AWS Docker. Experience 5 years building APIs and reduced latency by 30%. Education BS CS', 'jd_text': 'Need Python engineer with SQL AWS Docker and API experience. 3+ years.'})
+          assert r.status_code == 200
+          print('smoke ok')
+          PY
