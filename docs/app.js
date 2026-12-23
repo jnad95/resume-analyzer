@@ -795,9 +795,10 @@
       blocks.education.forEach(line=>{
         const isDegree=/\b(b\.?s\.?|b\.?a\.?|m\.?s\.?|m\.?b\.?a\.?|bachelor|master|ph\.?d|associate|diploma)\b/i.test(line);
         if (isDegree || !cur) { if(cur) entries.push(cur); let degree=line,school='',field='',loc=''; const parts=line.split(/\s+[—–\-]\s+|\s+\|\s+/); if(parts.length>=2){ degree=parts[0].trim(); school=parts[1].trim(); if(parts[2]) loc=parts[2].trim(); }
-          const dm=degree.match(/^(B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?B\.?A\.?|Ph\.?D\.?|Bachelor(?:'s)?|Master(?:'s)?|Associate)\s*(?:in|of)?\s*(.*)$/i); if(dm){ degree=dm[1].replace(/\./g,'').toUpperCase().endsWith('S')||dm[1].includes('.')?dm[1]:dm[1]; field=dm[2].trim(); }
-          const yr=line.match(/\b((?:19|20)\d{2})\b/); 
-          cur={id:uid(),degree,field,school,location:loc,start:'',end:yr?yr[1]:'',details:''}; return; }
+          const dm=degree.match(/^(B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?B\.?A\.?|Ph\.?D\.?|Bachelor(?:'s)?|Master(?:'s)?|Associate)\s*(?:in|of)?\s*(.*)$/i);
+          if(dm){ degree=dm[1].trim(); let rest=(dm[2]||'').trim(); const yearMatch=rest.match(/\b((?:19|20)\d{2})\b/); if(yearMatch) rest=rest.replace(yearMatch[0],'').replace(/[,\s]+$/,'').trim(); const schoolMatch=rest.match(/(.*?)(?:,\s*((?:University|College|Institute|School|Academy).*))$/i); if(schoolMatch){ field=schoolMatch[1].replace(/,$/,'').trim(); school=schoolMatch[2].replace(/,$/,'').trim(); } else { field=rest.replace(/,$/,'').trim(); } }
+          const yr=line.match(/\b((?:19|20)\d{2})\b/g);
+          cur={id:uid(),degree,field,school,location:loc,start:'',end:yr?yr[yr.length-1]:'',details:''}; return; }
         if (!cur.school) cur.school=line; else cur.details += (cur.details?' ':'')+line;
         const m=line.match(/((?:19|20)\d{2})/g); if(m){ cur.start=cur.start||m[0]; cur.end=cur.end||m[1]||cur.end; }
       });
@@ -858,6 +859,7 @@
     bindBuilderInputs();
     renderBuilderForm();
     syncBuilder();
+    setBuilderStatus('Tip: fill the form or import text, then pick a template. PDF uses your browser’s print dialog (“Save as PDF”).');
 
     $('addExpBtn').addEventListener('click', ()=>{ collectBuilderFromForm(); builderState.data.experience.push({id:uid(),role:'',company:'',location:'',start:'',end:'',bullets:''}); renderBuilderForm(); syncBuilder(); });
     $('addEduBtn').addEventListener('click', ()=>{ collectBuilderFromForm(); builderState.data.education.push({id:uid(),degree:'',field:'',school:'',location:'',start:'',end:'',details:''}); renderBuilderForm(); syncBuilder(); });
